@@ -36,7 +36,7 @@
 body {
   --field: var(--white); --dot: var(--ink); --hi: var(--tomato); --grid: rgba(17, 17, 17, 0.08);
   /* 흐릿하게 번지는 빛: 초록 · 연두 · 노랑 */
-  --g1: rgba(150, 210, 110, 0.42); --g2: rgba(216, 240, 74, 0.5); --g3: rgba(252, 232, 120, 0.5);
+  --g1: rgba(60, 195, 75, 0.85); --g2: rgba(195, 245, 20, 0.9); --g3: rgba(255, 210, 30, 0.85);
 }
 body[data-phase="stress"] {
   --field: var(--tomato); --hi: var(--white); --grid: rgba(17, 17, 17, 0.12);
@@ -88,10 +88,11 @@ body::before {
   inset: -15vmax;
   z-index: -3;
   background:
-    radial-gradient(38vmax 30vmax at 18% 26%, var(--g1), transparent 70%),
-    radial-gradient(34vmax 28vmax at 82% 18%, var(--g2), transparent 70%),
-    radial-gradient(42vmax 34vmax at 66% 86%, var(--g3), transparent 70%),
-    radial-gradient(30vmax 24vmax at 8% 88%, var(--g2), transparent 70%);
+    radial-gradient(50vmax 40vmax at 16% 28%, var(--g1), transparent 72%),
+    radial-gradient(46vmax 38vmax at 84% 20%, var(--g2), transparent 72%),
+    radial-gradient(54vmax 44vmax at 64% 84%, var(--g3), transparent 72%),
+    radial-gradient(36vmax 30vmax at 46% 52%, var(--g2), transparent 75%),
+    radial-gradient(40vmax 32vmax at 6% 90%, var(--g2), transparent 72%);
   filter: blur(40px);
   transition: background 0.8s;
   pointer-events: none;
@@ -104,11 +105,12 @@ body::after {
   inset: 0;
   z-index: -2;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 220px 220px, 48px 48px, 48px 48px;
-  opacity: 0.55;
+  opacity: 0.6;
+  mix-blend-mode: multiply;
   pointer-events: none;
 }
 
