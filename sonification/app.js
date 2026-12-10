@@ -214,6 +214,7 @@ async function playFull(config) {
       if (day !== lastDay) {
         lastDay = day;
         Visuals.setMood(E.phaseOf(day));
+        Visuals.setDay(day);
         Visuals.pulse(0.6);
       }
       if (s > duration + 5 || !E.playing()) stopAudio();
@@ -327,42 +328,72 @@ function termCard(key) {
 
 /* ── 첫 화면 ─────────────────────────── */
 
+// 레퍼런스의 "창": 점 세 개 + 폴더 탭 + 정보 줄 + 점선 + 아래 정보 줄
+function win({ tabs = [], active = -1, meta = [], body = "", foot = "", cls = "", label = "" }) {
+  return `
+    <section class="win ${cls}" ${label ? `aria-label="${esc(label)}"` : ""}>
+      <div class="win-top">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="tabs">
+          ${tabs.map((tab, i) => `<span class="tab ${i === active ? "on" : ""}">${tab}</span>`).join("")}
+        </div>
+      </div>
+      <div class="win-body">
+        ${meta.length ? `<div class="win-meta">${meta.map(m => `<span>${m}</span>`).join("")}</div>` : ""}
+        ${body}
+      </div>
+      ${foot ? `<div class="win-foot">${foot}</div>` : ""}
+    </section>`;
+}
+
+const ICON = {
+  leaf: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14C2 7 6 2 14 2C14 10 9 14 2 14ZM2 14L9 7"/></svg>`,
+  sound: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h3l4 3V3L5 6H2ZM11 5.5c1 .8 1 4.2 0 5M12.8 3.8c2 1.8 2 6.6 0 8.4"/></svg>`,
+  archive: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v9H2zM2 4l1.5-2h9L14 4M6 7h4"/></svg>`,
+  grid: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>`
+};
+
 function homeView() {
-  const pts = PLANT_DATA.groups.drought;
+  const words = t("Where|does|creation|happen?", "Where|does|creation|happen?").split("|");
+  const bottom = t("사실에서|해석으로,|당신이|작곡한다", "From|fact|to|your|reading").split("|");
   return `
     <div class="hero">
-      <h1 class="brand" aria-label="Plantune">Plan<span>tune</span></h1>
+      <p class="scatter" aria-hidden="true">${words.map(w => `<span>${w}</span>`).join("")}</p>
+      <h1 class="brand"><span class="b1">Plan</span><span class="b2">tune</span></h1>
+      <p class="sr-only">${t(
+        "뒤에 보이는 점묘 그림은 가뭄을 겪은 토마토예요. 다섯 측정일이 다섯 잎이고, 잎의 크기와 숫자는 그날 잎이 일한 힘이에요.",
+        "The dot drawing behind is the drought tomato: five measured days as five leaves, sized by how hard the leaf worked."
+      )}</p>
 
-      <section class="hero-card glass">
-        <p class="kicker">Where does creation happen?</p>
-        <p class="lede">${t(
-          "토마토 한 그루의 14일이 음악이 됩니다.<br>어떻게 들릴지는 당신이 정해요.",
-          "Fourteen days of a tomato plant become music.<br>You decide how it sounds."
-        )}</p>
-        <div class="actions">
-          <button type="button" class="primary big" id="begin">${t("시작하기", "Begin")}</button>
-          <button type="button" class="secondary big" id="soundcheck">${t("소리 확인", "Sound check")}</button>
-        </div>
-        <p class="hint">${t(
-          "질문 11개 · 약 4분 · 헤드폰을 쓰면 더 잘 들려요",
-          "11 questions · about 4 minutes · best with headphones"
-        )}</p>
-        <p class="hint"><a href="#gallery">${t("다른 사람들의 악보 보기", "See other people's scores")}</a></p>
-      </section>
+      ${win({
+        cls: "hero-win",
+        tabs: [
+          `${ICON.leaf} ${t("표본", "Specimen")}`,
+          `${ICON.sound} ${t("소리", "Sound")}`,
+          `<a href="#gallery">${ICON.archive} ${t("기록", "Archive")}</a>`
+        ],
+        active: 0,
+        meta: [
+          `SPECIMEN<br><b>Solanum lycopersicum</b>`,
+          `DATA<br><b>ZENODO 12800065</b>`
+        ],
+        body: `
+          <p class="lede">${t(
+            "토마토 한 그루의 14일이 음악이 됩니다. 어떻게 들릴지는 당신이 정해요.",
+            "Fourteen days of a tomato plant become music. You decide how it sounds."
+          )}</p>
+          <p class="rule" aria-hidden="true"><span>✦</span></p>
+          <div class="actions">
+            <button type="button" class="primary big" id="begin">${t("시작하기", "Begin")}</button>
+            <button type="button" class="secondary big" id="soundcheck">${t("소리 확인", "Sound check")}</button>
+          </div>`,
+        foot: `
+          <span>${t("질문 11개", "11 QUESTIONS")}</span>
+          <span>${t("약 4분", "≈ 4 MIN")}</span>
+          <a href="#gallery">${t("관객의 악보", "VIEW SCORES")} ${ICON.grid}</a>`
+      })}
 
-      <figure class="plant" aria-label="${t(
-        "가뭄을 겪은 토마토의 다섯 측정일을 잎으로 그린 점묘 그림. 잎의 크기와 진하기는 그날 잎이 일한 힘",
-        "Dot drawing of a drought tomato: five measured days as leaves, sized by how hard the leaf worked"
-      )}">
-        <div class="plant-canvas" id="plant"></div>
-        <ol class="plant-days">
-          ${pts.slice().reverse().map(p => `<li><span>d${p.day}</span> ${p.photo.mean.toFixed(2)}</li>`).join("")}
-        </ol>
-        <figcaption>${t(
-          "가뭄을 겪은 토마토 · 잎의 크기 = 그날 잎이 일한 힘",
-          "The drought tomato · leaf size = how hard the leaf worked that day"
-        )}</figcaption>
-      </figure>
+      <p class="scatter low" aria-hidden="true">${bottom.map(w => `<span>${w}</span>`).join("")}</p>
     </div>
   `;
 }
@@ -372,15 +403,10 @@ function homeView() {
 
 function progress() {
   const total = STEPS.length;
-  const step = STEPS[state.step];
   return `
-    <div class="progress" role="group" aria-label="${t("진행", "Progress")}">
-      <div class="progress-text">
-        <span>${esc(tx(step.chapter))}</span>
-        <span>${state.step + 1} / ${total}</span>
-      </div>
-      <div class="progress-bar"><i style="width:${((state.step + 1) / total) * 100}%"></i></div>
-    </div>`;
+    <ol class="progress" aria-label="${t(`진행 ${state.step + 1} / ${total}`, `Step ${state.step + 1} of ${total}`)}">
+      ${STEPS.map((s, i) => `<li class="${i < state.step ? "done" : i === state.step ? "now" : ""}"></li>`).join("")}
+    </ol>`;
 }
 
 function optionButton({ key, value, label, detail, selected, extra = "", previewable }) {
@@ -476,20 +502,33 @@ function flowView() {
   }
 
   const last = state.step === STEPS.length - 1;
+  const chapters = [
+    [t("식물", "Plant"), 0, 2],
+    [t("뼈대", "Frame"), 3, 4],
+    [t("데이터", "Data"), 5, 8],
+    [t("목소리·해석", "Voice"), 9, 10]
+  ];
+  const active = chapters.findIndex(([, a, z]) => state.step >= a && state.step <= z);
 
-  return `
-    <div class="flow">
+  return win({
+    cls: "flow",
+    tabs: chapters.map(([name]) => name),
+    active,
+    meta: [
+      `QUESTION<br><b>${String(state.step + 1).padStart(2, "0")} / ${STEPS.length}</b>`,
+      `${esc(tx(step.chapter))}<br><b>${esc(tx(C.GROUPS[state.config.group].short))}</b>`
+    ],
+    body: `
       ${progress()}
       <h2 class="q">${esc(tx(step.question))}</h2>
       ${step.help ? `<p class="q-help">${esc(tx(step.help))}</p>` : ""}
-      ${body}
-      <div class="nav">
-        <button type="button" class="secondary" id="prev">← ${state.step ? t("이전", "Back") : t("처음으로", "Home")}</button>
-        <button type="button" class="primary" id="next" ${answered ? "" : "disabled"}>
-          ${last ? t("나의 악보 만들기", "Make my score") : t("다음", "Next")} →
-        </button>
-      </div>
-    </div>`;
+      ${body}`,
+    foot: `
+      <button type="button" class="secondary" id="prev">← ${state.step ? t("이전", "Back") : t("처음으로", "Home")}</button>
+      <button type="button" class="primary" id="next" ${answered ? "" : "disabled"}>
+        ${last ? t("나의 악보 만들기", "Make my score") : t("다음", "Next")} →
+      </button>`
+  });
 }
 
 
@@ -497,8 +536,8 @@ function flowView() {
 
 function brightColor(v) {
   // 어두움(회녹) → 밝음(앰버)
-  const a = [74, 92, 80];
-  const b = [227, 154, 31];
+  const a = [92, 112, 78];
+  const b = [214, 242, 106];
   return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * v)).join(",")})`;
 }
 
@@ -766,8 +805,19 @@ function scorePanel(config, { title, sub }) {
 
 function resultView() {
   const c = state.config;
-  return `
-    <div class="result">
+  return win({
+    cls: "result",
+    tabs: [
+      `<button type="button" data-jump=".score-head">${ICON.sound} ${t("악보", "Score")}</button>`,
+      `<button type="button" data-jump=".explain-result">${t("해설", "Notes")}</button>`,
+      `<button type="button" data-jump=".save">${t("저장", "Save")}</button>`
+    ],
+    active: 0,
+    meta: [
+      `SPECIMEN<br><b>${esc(tx(C.GROUPS[c.group].short))}</b>`,
+      `RULES<br><b>${esc(optionLabel("mode", c.mode))} · ${esc(optionLabel("lead", c.lead))}</b>`
+    ],
+    body: `
       ${scorePanel(c, {
         title: storyTitle(c),
         sub: t("나의 악보", "My score")
@@ -806,8 +856,8 @@ function resultView() {
             "저장하면 나만의 페이지 링크와 QR이 생기고, 갤러리에 올라가요. 개인정보는 받지 않아요.",
             "Saving creates your own page link and QR code and adds it to the gallery. No personal data is collected."
           )}</p>`}
-      </section>
-    </div>`;
+      </section>`
+  });
 }
 
 function savedBlock() {
@@ -863,8 +913,15 @@ function pageView() {
   const c = E.normalize(rec.config);
   const who = rec.nickname ? t(`${rec.nickname}님의 악보`, `${rec.nickname}'s score`) : t("이름 없는 관객의 악보", "A visitor's score");
   const when = rec.createdAt ? new Date(rec.createdAt).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB") : "";
-  return `
-    <div class="result">
+  return win({
+    cls: "result",
+    tabs: [
+      `<button type="button" data-jump=".score-head">${ICON.sound} ${t("악보", "Score")}</button>`,
+      `<button type="button" data-jump=".explain-result">${t("해설", "Notes")}</button>`
+    ],
+    active: 0,
+    meta: [`SCORE<br><b>${esc(who)}</b>`, `DATE<br><b>${esc(when || "—")}</b>`],
+    body: `
       ${scorePanel(c, { title: storyTitle(c), sub: esc(who) + (when ? " · " + esc(when) : "") })}
       <section class="card">
         <h3>${t("이 사람이 정한 규칙", "The rules chosen")}</h3>
@@ -874,8 +931,8 @@ function pageView() {
       <div class="actions">
         <a class="primary big as-btn" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
         <a class="secondary big as-btn" href="#gallery">${t("갤러리", "Gallery")}</a>
-      </div>
-    </div>`;
+      </div>`
+  });
 }
 
 
@@ -894,12 +951,17 @@ function miniRoll(config) {
 
 function galleryView() {
   if (!galleryData) {
-    return `<div class="gallery"><h2 class="q">${t("갤러리", "Gallery")}</h2><p class="q-help">${t("불러오는 중…", "Loading…")}</p></div>`;
+    return win({ cls: "gallery", tabs: [`${ICON.archive} ${t("기록", "Archive")}`], active: 0,
+      body: `<h2 class="q">${t("갤러리", "Gallery")}</h2><p class="q-help">${t("불러오는 중…", "Loading…")}</p>` });
   }
   const { records, remote, stats } = galleryData;
   const max = Math.max(1, ...stats.before, ...stats.after);
-  return `
-    <div class="gallery">
+  return win({
+    cls: "gallery",
+    tabs: [`${ICON.archive} ${t("기록", "Archive")}`, t("응답", "Answers")],
+    active: 0,
+    meta: [`ARCHIVE<br><b>${records.length} ${t("개의 악보", "SCORES")}</b>`, `SOURCE<br><b>${remote ? "GOOGLE SHEET" : t("이 기기", "THIS DEVICE")}</b>`],
+    body: `
       <h2 class="q">${t("관객들이 만든 악보", "Scores made by visitors")}</h2>
       <p class="q-help">${t(
         `같은 토마토의 기록에서 ${records.length}개의 서로 다른 곡이 나왔어요.`,
@@ -942,8 +1004,8 @@ function galleryView() {
       <div class="actions">
         <a class="primary big as-btn" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
         ${remote ? "" : `<button type="button" class="secondary" id="exportLocal">${t("이 기기의 기록 내려받기 (JSON)", "Download this device's records (JSON)")}</button>`}
-      </div>
-    </div>`;
+      </div>`
+  });
 }
 
 async function loadGallery() {
@@ -1014,7 +1076,10 @@ function render() {
   app.dataset.view = state.view;
   app.innerHTML = views[state.view]();
   bind();
-  if (state.view === "home") Visuals.mountDither($("#plant"), "drought");
+  Visuals.setScene(state.view);
+  const shown = state.view === "page" && state.record && state.record.config ? E.normalize(state.record.config).group
+    : state.view === "home" ? "drought" : state.config.group;
+  Visuals.setGroup(shown);
 }
 
 function go(view, options = {}) {
@@ -1092,6 +1157,7 @@ function bind() {
     if (key === "before") state.before = Number(value);
     else if (key === "after") state.after = Number(value);
     else state.config[key] = value;
+    if (key === "group") Visuals.setGroup(value);
     state.answered.add(key === "after" ? "after" : STEPS[state.step]?.id || key);
 
     // 다시 그리되 재생 중인 미리듣기는 유지
@@ -1137,6 +1203,11 @@ function bind() {
   });
 
   onClick("#playFull", () => playFull(currentScoreConfig()));
+
+  onClick("[data-jump]", event => {
+    const target = app.querySelector(event.currentTarget.dataset.jump);
+    if (target) target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
 
   onClick("#compare", () => {
     compareOn = !compareOn;
@@ -1291,6 +1362,6 @@ $("#rulesBtn").addEventListener("click", showRules);
 $("#closeRules").addEventListener("click", () => $("#rules").close());
 window.addEventListener("pagehide", stopAudio);
 
-Visuals.initBackdrop();
+Visuals.init();
 route();
 setTimeout(() => E.warm(), 800);
