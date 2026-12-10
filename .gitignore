@@ -1,0 +1,5 @@
+# 배포 때 만들어지거나 로컬 테스트용인 파일
+sonification/assets/fonts/
+sonification/assets/*.otf
+sonification/assets/URW-Base35.txt
+sonification/assets/vendor/
