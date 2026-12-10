@@ -65,6 +65,19 @@ window.CONTENT = (() => {
         "Under stress the balance of the three pigments shifts, and that shift changes the texture of the sound."
       )
     },
+    npq: {
+      plain: L("남는 빛을 열로 버리는 힘", "Shedding spare light as heat"),
+      term: L("비광화학적 소광 (NPQ)", "Non-photochemical quenching (NPQ)"),
+      unit: "NPQ",
+      what: L(
+        "잎이 받은 햇빛을 다 쓰지 못하면, 남는 빛을 열로 흘려보내 잎이 다치지 않게 해요. 그 보호 장치가 얼마나 세게 돌아가는지를 나타내요.",
+        "When a leaf can't use all the light it receives, it sheds the extra as heat so it isn't damaged. NPQ shows how hard that safety valve is working."
+      ),
+      why: L(
+        "광합성이 줄어 빛이 남을수록 NPQ가 올라가요. 소리로는 쓰지 않고, 해설에서 참고해요.",
+        "The less light photosynthesis can use, the higher NPQ climbs. It isn't turned into sound; it's used in the explanations."
+      )
+    },
     root: {
       plain: L("뿌리에 쓴 몫", "Share invested in roots"),
       term: L("뿌리 건조중량 비율", "Root dry mass ratio"),
@@ -278,5 +291,40 @@ window.CONTENT = (() => {
     recovery: { label: L("다시 돌보기 시작한 뒤 (d8–d14)", "After care resumed (d8–d14)"), name: L("회복기", "Recovery") }
   };
 
-  return { TERMS, GROUPS, STEPS, VOTE, PHASES };
+  // 날짜별로 식물에게 일어난 일 (처리 일정)
+  const EVENTS = {
+    drought: {
+      0: L("시작 · 물 끊기", "Start · water withheld"),
+      7: L("다시 물 주기", "Rewatered"),
+      14: L("마지막 측정", "Final measurement")
+    },
+    nitrogen: {
+      0: L("시작 · 질소 부족", "Start · nitrogen withheld"),
+      7: L("질소 다시 공급", "Nitrogen restored"),
+      14: L("마지막 측정", "Final measurement")
+    },
+    control: {
+      0: L("시작 · 평소대로", "Start · normal care"),
+      7: L("계속 평소대로", "Still normal care"),
+      14: L("마지막 측정", "Final measurement")
+    }
+  };
+
+  // 처리군별로 생리 반응이 일어나는 까닭
+  const CAUSE = {
+    drought: L(
+      "뿌리로 들어오는 물이 줄면, 잎은 물이 새지 않게 숨구멍(기공)부터 닫아요.",
+      "With less water reaching the roots, the leaf first closes its pores (stomata) to stop water escaping."
+    ),
+    nitrogen: L(
+      "질소는 엽록소와 광합성 효소의 재료예요. 질소가 모자라면 잎이 일할 도구가 줄어요.",
+      "Nitrogen is the raw material of chlorophyll and photosynthetic enzymes. Without it, the leaf has fewer tools to work with."
+    ),
+    control: L(
+      "평소처럼 돌본 토마토도 잎이 나이 들고 날씨가 바뀌면서 조금씩 달라져요.",
+      "Even a normally cared-for tomato shifts a little as leaves age and conditions change."
+    )
+  };
+
+  return { TERMS, GROUPS, STEPS, VOTE, PHASES, EVENTS, CAUSE };
 })();

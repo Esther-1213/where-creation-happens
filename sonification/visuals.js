@@ -30,6 +30,7 @@ window.Visuals = (() => {
   let layout = null;
   let layoutTarget = null;
   let energy = 0;
+  let burst = null;     // { start, resolve }
   let colors = { ink: "#111111", hi: "#ff4a1c" };
 
   // 화면마다 식물이 놓일 자리 (뷰포트 비율)
@@ -134,7 +135,10 @@ window.Visuals = (() => {
               node = i;
             }
           });
-          out.push({ x: x / SHAPE_W, y: y / SHAPE_H, a, node, ph: r * Math.PI * 2 });
+          // 깊이: 잎마다 앞뒤로 엇갈리게, 줄기는 가운데 → 회전하면 입체로 보입니다
+          const onStem = Math.abs(x - ns[node].x) < 10;
+          const depth = onStem ? 0 : (ns[node].flip ? 0.16 : -0.16) * Math.min(1, Math.abs(x - 250) / 120) + (r - 0.5) * 0.06;
+          out.push({ x: x / SHAPE_W, y: y / SHAPE_H, z: depth, a, node, ph: r * Math.PI * 2 });
         }
       }
     }
@@ -156,8 +160,10 @@ window.Visuals = (() => {
       const prev = old.length ? old[i % old.length] : null;
       return {
         ...d,
-        fx: prev ? prev.x + (rand() - 0.5) * 0.4 : d.x + (rand() - 0.5) * 1.8,
-        fy: prev ? prev.y + (rand() - 0.5) * 0.4 : d.y + (rand() - 0.5) * 1.8
+        fx: prev ? prev.cx ?? prev.x : d.x + (rand() - 0.5) * 2.4,
+        fy: prev ? prev.cy ?? prev.y : d.y + (rand() - 0.5) * 2.4,
+        // 처음에는 아주 먼 곳(깊이 2~5)에서 날아옵니다
+        fz: prev ? prev.cz ?? prev.z : 2 + rand() * 3
       };
     });
     nodes = shape.nodes;
@@ -188,7 +194,7 @@ window.Visuals = (() => {
     energy *= 0.94;
 
     // 데이터 오버레이
-    if (L.over > 0.05 && nodes.length) {
+    if (L.over > 0.05 && nodes.length && !burst) {
       sctx.save();
       sctx.globalAlpha = L.over * ease;
       sctx.strokeStyle = colors.ink;
@@ -226,19 +232,56 @@ window.Visuals = (() => {
       sctx.restore();
     }
 
-    // 픽셀
-    sctx.globalAlpha = L.alpha;
+    // 픽셀 (원근 투영: 천천히 좌우로 도는 입체)
+    const yaw = reduce ? 0.18 : Math.sin(t * 0.00035) * 0.32;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const persp = 1.25;
+    const bt = burst ? Math.min(1, (now - burst.start) / 1400) : 0;
+    const be = 1 - Math.pow(1 - bt, 2);
+
     for (const d of dots) {
       const on = activeDay !== null && nodes[d.node] && nodes[d.node].day === activeDay;
-      const x = L.x + (d.fx + (d.x - d.fx) * ease) * L.w;
-      const y = L.y + (d.fy + (d.y - d.fy) * ease) * L.h;
-      // 격자에 붙이기 (픽셀 느낌)
-      const gx = Math.round(x / cell) * cell;
-      const gy = Math.round(y / cell) * cell;
+      // 모이는 중: 먼 곳 → 제자리
+      let x = d.fx + (d.x - d.fx) * ease;
+      let y = d.fy + (d.y - d.fy) * ease;
+      let z = d.fz + (d.z - d.fz) * ease;
+
+      // 흩어지는 중: 화면 앞쪽(카메라 쪽)으로 터져 나감
+      if (burst) {
+        x += d.vx * be;
+        y += d.vy * be;
+        z += d.vz * be;
+      }
+      d.cx = x;
+      d.cy = y;
+      d.cz = z;
+
+      const rx = 0.5 + (x - 0.5) * cos + z * sin;
+      const rz = -(x - 0.5) * sin + z * cos;
+      const k = 1 / Math.max(0.15, 1 + rz * persp);
+      const sx = L.x + (0.5 + (rx - 0.5) * k) * L.w;
+      const sy = L.y + (0.5 + (y - 0.5) * k) * L.h;
+      if (k < 0.08) continue;
+
       const pulse = reduce ? 1 : 0.86 + 0.14 * Math.sin(t * 0.002 + d.ph) + energy * 0.2;
-      const s = Math.max(1.5, cell * (0.42 + d.a * 0.5) * pulse * (on ? 1.15 : 1));
+      const s = Math.max(1.2, cell * (0.42 + d.a * 0.5) * pulse * (on ? 1.15 : 1) * Math.min(3.5, k));
+      const gx = burst || ease < 1 ? sx : Math.round(sx / cell) * cell;
+      const gy = burst || ease < 1 ? sy : Math.round(sy / cell) * cell;
+      sctx.globalAlpha = L.alpha * (burst ? 1 - bt * bt * 0.8 : Math.min(1, 0.25 + k * 0.75));
       sctx.fillStyle = on ? colors.hi : colors.ink;
       sctx.fillRect(gx - s / 2, gy - s / 2, s, s);
+    }
+
+    if (burst && bt >= 1) {
+      // 흩어진 자리에서 새 화면의 자리로 다시 모입니다
+      for (const d of dots) {
+        d.fx = d.cx;
+        d.fy = d.cy;
+        d.fz = d.cz;
+      }
+      morphStart = now;
+      burst = null;
     }
     sctx.globalAlpha = 1;
   }
@@ -302,9 +345,25 @@ window.Visuals = (() => {
     activeDay = measured.reduce((best, d) => (Math.abs(d - day) < Math.abs(best - day) ? d : best), measured[0]);
   }
 
+  // "시작하기": 점들이 뿔뿔이 흩어진 뒤 다음 화면으로
+  function scatter() {
+    if (reduce || !dots.length) return Promise.resolve();
+    let seed = 1234;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const d of dots) {
+      const ang = Math.atan2(d.y - 0.5, d.x - 0.5) + (rand() - 0.5) * 1.2;
+      const sp = 0.25 + rand() * 0.9;
+      d.vx = Math.cos(ang) * sp;
+      d.vy = Math.sin(ang) * sp - 0.2;
+      d.vz = -0.25 - rand() * 0.45;
+    }
+    burst = { start: performance.now() };
+    return new Promise(resolve => setTimeout(resolve, 750));
+  }
+
   function pulse(amount = 1) {
     energy = Math.min(1, energy + amount);
   }
 
-  return { init, setScene, setGroup, setMood, setDay, pulse };
+  return { init, setScene, setGroup, setMood, setDay, pulse, scatter };
 })();

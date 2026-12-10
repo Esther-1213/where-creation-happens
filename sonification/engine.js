@@ -1055,6 +1055,7 @@ window.ScoreEngine = (() => {
 
   let context = null;
   let output = null;
+  let analyser = null;
   let live = null;
   let startAt = 0;
   let startFrom = 0;
@@ -1069,7 +1070,12 @@ window.ScoreEngine = (() => {
       context = new AudioContextClass({ latencyHint: "playback" });
       output = context.createGain();
       output.gain.value = Math.pow(10, volumeDb / 20);
-      output.connect(context.destination);
+      // 실시간 파형을 그리기 위한 분석기
+      analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.6;
+      output.connect(analyser);
+      analyser.connect(context.destination);
     }
     return context.resume();
   }
@@ -1219,6 +1225,7 @@ window.ScoreEngine = (() => {
     phaseOf,
 
     playing: () => Boolean(live),
+    analyser: () => analyser,
     elapsed: () => (live && context ? Math.max(0, context.currentTime - startAt) + startFrom : 0),
     sampled: () => pianoKind === "sampled",
     pianoKind: () => pianoKind

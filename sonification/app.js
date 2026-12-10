@@ -140,6 +140,8 @@ function stopAudio() {
   E.stop();
   state.audio = null;
   Visuals.setMood("calm");
+  document.querySelectorAll(".record .now").forEach(el => el.classList.remove("now"));
+  requestAnimationFrame(() => { if ($("#scope") && !scopeRaf) drawScope(); });
   document.querySelectorAll("[data-playing]").forEach(el => el.removeAttribute("data-playing"));
   document.querySelectorAll(".play-main").forEach(el => (el.textContent = "▶ " + t("듣기", "Play")));
   updatePlayhead(0);
@@ -207,12 +209,14 @@ async function playFull(config) {
 
     const { duration } = E.timing(config);
     let lastDay = -1;
+    if (!scopeRaf) scopeRaf = requestAnimationFrame(drawScope);
     timer = setInterval(() => {
       const s = E.elapsed();
       updatePlayhead(s, duration);
       const day = Math.min(14, Math.floor(s / (duration / E.BARS)));
       if (day !== lastDay) {
         lastDay = day;
+        updateLive(config, day);
         Visuals.setMood(E.phaseOf(day));
         Visuals.setDay(day);
         Visuals.pulse(0.6);
@@ -368,7 +372,7 @@ function ticker(group) {
 function homeView() {
   return `
     <div class="hero">
-      <h1 class="brand"><span>PLAN</span><span>TUNE</span></h1>
+      <h1 class="brand" aria-label="PLANTUNE"><span>PLAN</span><span><em>T</em>UNE</span></h1>
       <p class="hero-q">Where does<br>creation happen?</p>
       <p class="sr-only">${t(
         "뒤의 픽셀 그림은 가뭄을 겪은 토마토예요. 다섯 측정일이 다섯 잎이고, 잎의 크기와 숫자는 그날 잎이 일한 힘이에요.",
@@ -486,6 +490,7 @@ function flowView() {
         </div>
         ${miniChart("photo", g)}
         ${termCard("photo")}
+        ${recordTable(g)}
         <p class="note">${t(
           "점은 실제로 잰 날(d0·2·4·7·14)의 평균이에요. 그 사이의 날은 재지 않았어요. 숫자는 식물의 감정을 말해 주지 않아요. 이야기는 마지막에 당신이 붙이게 돼요.",
           "Dots are averages from the days actually measured (d0, 2, 4, 7, 14); days in between were not measured. The numbers don't reveal feelings — you'll add the story at the end."
@@ -536,6 +541,299 @@ function flowView() {
         ${last ? t("나의 악보 만들기", "Make my score") : t("다음", "Next")} →
       </button>`
   });
+}
+
+
+
+/* ── 생리학 해설: 그날 식물에게 일어난 일 ── */
+
+const pigTotal = point => point.pigments.reduce((a, b) => a + b, 0);
+const level = v => (v < 0.34 ? t("낮음", "low") : v < 0.67 ? t("중간", "mid") : t("높음", "high"));
+
+function measuredAt(group, day) {
+  let best = PLANT_DATA.groups[group][0];
+  for (const point of PLANT_DATA.groups[group]) if (point.day <= day) best = point;
+  return best;
+}
+
+function physiology(group, day) {
+  const pts = PLANT_DATA.groups[group];
+  const d0 = pts[0];
+  const d7 = pts.find(p => p.day === 7);
+  const d14 = pts.find(p => p.day === 14);
+  const p = measuredAt(group, day);
+  const measured = PLANT_DATA.days.includes(day);
+  const lines = [];
+
+  if (day <= 1) {
+    lines.push(t(
+      `세 토마토가 같은 출발점에서 시작해요. 잎이 일하는 힘 ${d0.photo.mean.toFixed(2)}, 숨구멍 ${d0.cond.mean.toFixed(3)}, 줄기와 잎의 물 ${(d0.water.mean * 100).toFixed(1)}%.`,
+      `All three tomatoes start from the same point: leaf work ${d0.photo.mean.toFixed(2)}, pores ${d0.cond.mean.toFixed(3)}, shoot water ${(d0.water.mean * 100).toFixed(1)}%.`
+    ));
+    lines.push(tx(C.CAUSE[group]));
+  } else if (day <= 7) {
+    const condP = pct(d0.cond.mean, p.cond.mean);
+    const photoP = pct(d0.photo.mean, p.photo.mean);
+    const npqX = p.npq.mean / d0.npq.mean;
+    const pigP = pct(pigTotal(d0), pigTotal(p));
+    const waterD = (p.water.mean - d0.water.mean) * 100;
+
+    if (group !== "control") lines.push(tx(C.CAUSE[group]));
+    if (condP < 90) lines.push(t(
+      `숨구멍이 처음의 ${condP}%만 열려 있어요. 물은 덜 새지만, 광합성에 필요한 이산화탄소도 덜 들어와요.`,
+      `The pores are only ${condP}% as open as day 0. Less water escapes, but less carbon dioxide gets in.`
+    ));
+    else if (condP > 110) lines.push(t(
+      `숨구멍이 처음보다 더 열려 있어요(${condP}%). 공기가 잘 드나드는 날이에요.`,
+      `The pores are more open than on day 0 (${condP}%); air moves freely.`
+    ));
+    if (photoP < 92) lines.push(t(
+      `그래서 잎이 일하는 힘(광합성)이 처음의 ${photoP}%로 줄었어요.`,
+      `So leaf work (photosynthesis) has fallen to ${photoP}% of day 0.`
+    ));
+    else if (photoP > 108) lines.push(t(
+      `잎이 처음보다 더 활발하게 일하고 있어요(${photoP}%).`,
+      `The leaf is working harder than on day 0 (${photoP}%).`
+    ));
+    if (npqX > 1.2) lines.push(t(
+      `다 쓰지 못한 햇빛을 열로 흘려보내는 보호 반응(NPQ)이 처음의 ${npqX.toFixed(1)}배로 세졌어요. 잎이 빛에 다치지 않으려는 거예요.`,
+      `The safety valve that sheds unused light as heat (NPQ) is ${npqX.toFixed(1)}× stronger than on day 0, protecting the leaf from light damage.`
+    ));
+    if (pigP < 85) lines.push(t(
+      `잎의 색소(엽록소) 총량이 처음의 ${pigP}%예요. 잎이 옅어지고 있어요.`,
+      `Total leaf pigment (chlorophyll) is ${pigP}% of day 0; the leaf is paling.`
+    ));
+    if (waterD < -2) lines.push(t(
+      `줄기와 잎의 물이 처음보다 ${Math.abs(waterD).toFixed(1)}%p 줄었어요.`,
+      `Shoot water is down ${Math.abs(waterD).toFixed(1)} points from day 0.`
+    ));
+  } else if (group === "control") {
+    lines.push(t(
+      `평소처럼 돌본 토마토는 14일째 잎이 일하는 힘이 ${d14.photo.mean.toFixed(2)}예요. 잎이 나이 들며 조금씩 느려지는 자연스러운 변화예요.`,
+      `The normally cared-for tomato reaches leaf work ${d14.photo.mean.toFixed(2)} by day 14 — the natural slowing of ageing leaves.`
+    ));
+  } else {
+    lines.push(group === "drought"
+      ? t("7일째에 다시 물을 받았어요.", "On day 7 the plant was watered again.")
+      : t("7일째에 질소를 다시 받았어요.", "On day 7 nitrogen was restored."));
+    lines.push(t(
+      `숨구멍이 다시 열려 14일째엔 7일째의 ${pct(d7.cond.mean, d14.cond.mean)}%가 되었고, 잎이 일하는 힘도 ${d7.photo.mean.toFixed(2)} → ${d14.photo.mean.toFixed(2)}로 돌아왔어요.`,
+      `The pores reopened to ${pct(d7.cond.mean, d14.cond.mean)}% of their day-7 level, and leaf work came back from ${d7.photo.mean.toFixed(2)} to ${d14.photo.mean.toFixed(2)}.`
+    ));
+    lines.push(t(
+      `빛을 열로 버리던 보호 반응(NPQ)도 ${d7.npq.mean.toFixed(2)} → ${d14.npq.mean.toFixed(2)}로 내려왔어요. 다시 빛을 일에 쓸 수 있게 된 거예요.`,
+      `The heat-shedding safety valve (NPQ) eased from ${d7.npq.mean.toFixed(2)} to ${d14.npq.mean.toFixed(2)}: the leaf can put light to work again.`
+    ));
+    lines.push(t(
+      `하지만 처음과 똑같아지지는 않아요. 14일째 잎이 일하는 힘은 처음의 ${pct(d0.photo.mean, d14.photo.mean)}%예요.`,
+      `But it doesn't return to where it began: on day 14 leaf work is ${pct(d0.photo.mean, d14.photo.mean)}% of day 0.`
+    ));
+  }
+
+  if (!measured) {
+    const next = PLANT_DATA.days.find(d => d > day);
+    lines.push(t(
+      `※ ${day}일째는 재지 않은 날이에요. D${String(p.day).padStart(2, "0")}와 D${String(next).padStart(2, "0")} 측정값 사이를 이어서 연주해요.`,
+      `※ Day ${day} wasn't measured; the music bridges the D${String(p.day).padStart(2, "0")} and D${String(next).padStart(2, "0")} measurements.`
+    ));
+  }
+  return lines;
+}
+
+// 지금 이 순간: 데이터 → 소리
+function liveRows(config, day) {
+  const c = E.normalize(config);
+  const score = E.build(c);
+  const f = score.frames[Math.max(0, Math.min(14, day))];
+  const v = f.values;
+  const r = f.raw;
+  const count = score.notes.filter(n =>
+    (n.voice === "piano" || n.voice === "lead") && n.time >= f.time - 0.1 && n.time < f.time + score.bar - 0.1
+  ).length;
+
+  const photoLevel = level(c.photo === "invert" ? 1 - v.photo : v.photo);
+  const photoFx = c.photo === "density" ? t(`음 ${count}개`, `${count} notes`) : t(`선율 ${photoLevel}`, `melody ${photoLevel}`);
+  const condFx = c.cond === "filter" ? t(`밝기 ${level(v.cond)}`, `brightness ${level(v.cond)}`)
+    : c.cond === "space" ? (v.cond < 0.45 ? t("왼쪽으로", "to the left") : v.cond > 0.55 ? t("오른쪽으로", "to the right") : t("가운데", "centre"))
+    : v.cond < 0.4 ? t("멀리", "far") : v.cond > 0.7 ? t("가까이", "near") : t("중간 거리", "mid distance");
+  const waterFx = c.water === "sustain" ? t(`음 길이 ${level(v.water)}`, `note length ${level(v.water)}`) : t("쓰지 않음", "not used");
+  const rootFx = t(`첼로 ${level(v.root)}`, `cello ${level(v.root)}`);
+
+  const row = (key, value, norm, fx) => `
+    <div class="lr">
+      <span class="lr-name">${esc(tx(C.TERMS[key].plain))}</span>
+      <span class="lr-val">${value}</span>
+      <span class="lr-bar"><i style="width:${Math.round(norm * 100)}%"></i></span>
+      <span class="lr-fx">→ ${esc(fx)}</span>
+    </div>`;
+
+  return [
+    row("photo", r.photo.toFixed(2), v.photo, photoFx),
+    row("cond", r.cond.toFixed(3), v.cond, condFx),
+    row("water", (r.water * 100).toFixed(1) + "%", v.water, waterFx),
+    row("root", r.root.toFixed(3), v.root, rootFx)
+  ].join("");
+}
+
+function liveNote(group, day) {
+  return `<h4>${t("이 날 토마토에게 일어난 일", "What was happening to the tomato")}</h4>` +
+    physiology(group, day).map(l => `<p>${esc(l)}</p>`).join("");
+}
+
+function livePanel(config) {
+  const g = E.normalize(config).group;
+  return `
+    <section class="live" aria-label="${t("실시간 해설", "Live commentary")}">
+      <div class="live-head">
+        <span class="live-tag">● LIVE</span>
+        <span id="liveDay">D00 · ${esc(tx(C.PHASES.start.name))}</span>
+        <span id="liveEvent">${esc(tx(C.EVENTS[g][0]))}</span>
+      </div>
+      <div class="live-grid">
+        <figure class="scope"><canvas id="scope" aria-hidden="true"></canvas>
+          <figcaption>${t("지금 나오는 소리의 파형", "The waveform playing right now")}</figcaption></figure>
+        <div class="live-read" id="liveRead">${liveRows(config, 0)}</div>
+      </div>
+      <div class="live-note" id="liveNote" aria-live="polite">${liveNote(g, 0)}</div>
+    </section>`;
+}
+
+function updateLive(config, day) {
+  const g = E.normalize(config).group;
+  const d = $("#liveDay");
+  if (!d) return;
+  d.textContent = `D${String(day).padStart(2, "0")} · ${tx(C.PHASES[E.phaseOf(day)].name)}`;
+  const ev = C.EVENTS[g][day];
+  $("#liveEvent").textContent = ev ? tx(ev) : "";
+  $("#liveRead").innerHTML = liveRows(config, day);
+  $("#liveNote").innerHTML = liveNote(g, day);
+  document.querySelectorAll(".record [data-col]").forEach(el => el.classList.toggle("now", Number(el.dataset.col) === day));
+}
+
+// 실시간 파형 (오실로스코프)
+let scopeRaf = null;
+let scopeData = null;
+
+function drawScope() {
+  const canvas = $("#scope");
+  if (!canvas) {
+    scopeRaf = null;
+    return;
+  }
+  const analyser = E.analyser();
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const W = canvas.clientWidth;
+  const H = canvas.clientHeight;
+  if (canvas.width !== Math.round(W * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  g.strokeStyle = "rgba(17,17,17,0.14)";
+  g.lineWidth = 1;
+  for (let i = 1; i < 8; i++) {
+    g.beginPath();
+    g.moveTo((W * i) / 8, 0);
+    g.lineTo((W * i) / 8, H);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(0, H / 2);
+  g.lineTo(W, H / 2);
+  g.stroke();
+
+  const playing = analyser && state.audio && state.audio.startsWith("full:");
+  let rms = 0;
+  g.lineWidth = 3;
+  g.strokeStyle = "#111";
+  g.beginPath();
+  if (playing) {
+    if (!scopeData || scopeData.length !== analyser.fftSize) scopeData = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(scopeData);
+    for (let i = 0; i < scopeData.length; i++) {
+      const x = (i / (scopeData.length - 1)) * (W - 16);
+      const y = H / 2 - scopeData[i] * H * 1.8;
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+      rms += scopeData[i] * scopeData[i];
+    }
+    rms = Math.sqrt(rms / scopeData.length);
+  } else {
+    g.moveTo(0, H / 2);
+    g.lineTo(W - 16, H / 2);
+  }
+  g.stroke();
+
+  const lv = Math.min(1, rms * 5);
+  g.fillStyle = "#ff4a1c";
+  g.fillRect(W - 10, H - lv * H, 10, lv * H);
+
+  scopeRaf = playing ? requestAnimationFrame(drawScope) : null;
+}
+
+
+/* ── 토마토의 14일 기록 (표) ─────────────── */
+
+function recordTable(group) {
+  const pts = PLANT_DATA.groups[group];
+  const days = Array.from({ length: 15 }, (_, i) => i);
+  const all = Object.values(PLANT_DATA.groups).flat();
+  const rows = [
+    ["photo", p => p.photo.mean, v => v.toFixed(2)],
+    ["cond", p => p.cond.mean, v => v.toFixed(3)],
+    ["npq", p => p.npq.mean, v => v.toFixed(2)],
+    ["pigment", p => pigTotal(p), v => String(Math.round(v))],
+    ["water", p => p.water.mean, v => (v * 100).toFixed(1)],
+    ["root", p => p.root.mean, v => v.toFixed(3)]
+  ];
+
+  const head = days.map(d =>
+    `<th scope="col" data-col="${d}" class="ph-${E.phaseOf(d)} ${PLANT_DATA.days.includes(d) ? "m" : ""}"><button type="button" data-day="${d}" aria-label="${t(`${d}일째 해설 보기`, `Show day ${d}`)}">D${String(d).padStart(2, "0")}</button></th>`
+  ).join("");
+
+  const events = days.map(d => {
+    const ev = C.EVENTS[group][d];
+    return `<td data-col="${d}" class="ev">${ev ? `<span>${esc(tx(ev))}</span>` : ""}</td>`;
+  }).join("");
+
+  const body = rows.map(([key, get, fmtValue]) => {
+    const vals = all.map(get);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const cells = days.map(d => {
+      const p = pts.find(x => x.day === d);
+      if (!p) return `<td data-col="${d}" class="gap"><i></i></td>`;
+      const n = (get(p) - min) / (max - min || 1);
+      return `<td data-col="${d}" class="val"><b style="height:${Math.round(8 + n * 46)}px"></b><span>${fmtValue(get(p))}</span></td>`;
+    }).join("");
+    const label = key === "pigment" ? t("잎의 색소 총량", "Total leaf pigment") : tx(C.TERMS[key].plain);
+    const term = key === "pigment"
+      ? t("엽록소 a+b, β카로틴 · nmol/cm²", "Chl a+b, β-carotene · nmol/cm²")
+      : `${tx(C.TERMS[key].term)} · ${C.TERMS[key].unit}`;
+    return `<tr><th scope="row"><strong>${esc(label)}</strong><small>${esc(term)}</small></th>${cells}</tr>`;
+  }).join("");
+
+  return `
+    <section class="record">
+      <h3>${t(`${tx(C.GROUPS[group].short)} 토마토의 14일 기록`, `14-day record: ${tx(C.GROUPS[group].short)}`)}</h3>
+      <p class="hint">${t(
+        "숫자가 있는 날(D00·02·04·07·14)만 실제로 쟀어요. 막대 높이는 세 토마토 전체 범위 안에서의 크기예요. 음악을 재생하면 지금 날짜가 표시되고, 날짜를 누르면 그날 토마토에게 일어난 일을 볼 수 있어요.",
+        "Only days with numbers (D00, 02, 04, 07, 14) were measured. Bar height is relative to the range across all three tomatoes. During playback the current day is highlighted; tap a day to see what happened to the tomato."
+      )}</p>
+      <div class="record-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col" class="corner">${t("날짜", "Day")}</th>${head}</tr>
+            <tr><th scope="row" class="corner">${t("일어난 일", "Event")}</th>${events}</tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+      <div class="live-note record-note" id="recordNote" aria-live="polite"></div>
+    </section>`;
 }
 
 
@@ -797,6 +1095,7 @@ function scorePanel(config, { title, sub }) {
         <input id="volume" type="range" min="-30" max="0" value="-6">
       </label>
     </div>
+    ${livePanel(config)}
     ${waveform(config, compareOn)}
     ${dataLanes(config)}
     <div class="row-actions">
@@ -807,6 +1106,7 @@ function scorePanel(config, { title, sub }) {
       <button type="button" class="secondary" id="download" ${r && r.buffer ? "" : "disabled"}>${t("WAV 저장", "Save WAV")}</button>
     </div>
     ${explain(config, r && r.analysis)}
+    ${recordTable(E.normalize(config).group)}
   `;
 }
 
@@ -1083,6 +1383,7 @@ function render() {
   app.dataset.view = state.view;
   app.innerHTML = views[state.view]();
   bind();
+  if ($("#scope")) requestAnimationFrame(drawScope);
   Visuals.setScene(state.view);
   const shown = state.view === "page" && state.record && state.record.config ? E.normalize(state.record.config).group
     : state.view === "home" ? "drought" : state.config.group;
@@ -1129,7 +1430,9 @@ function onClick(selector, handler) {
 }
 
 function bind() {
-  onClick("#begin", () => {
+  onClick("#begin", async event => {
+    event.currentTarget.disabled = true;
+    await Visuals.scatter();
     state.step = 0;
     go("flow", { hash: "" });
   });
@@ -1210,6 +1513,19 @@ function bind() {
   });
 
   onClick("#playFull", () => playFull(currentScoreConfig()));
+
+  onClick(".record [data-day]", event => {
+    const day = Number(event.currentTarget.dataset.day);
+    const config = state.view === "flow" ? state.config : currentScoreConfig();
+    if ($("#liveNote")) {
+      updateLive(config, day);
+      if (!state.audio) $(".live").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    } else {
+      document.querySelectorAll(".record [data-col]").forEach(el => el.classList.toggle("now", Number(el.dataset.col) === day));
+      const box = $("#recordNote");
+      if (box) box.innerHTML = liveNote(E.normalize(config).group, day);
+    }
+  });
 
   onClick("[data-jump]", event => {
     const target = app.querySelector(event.currentTarget.dataset.jump);
