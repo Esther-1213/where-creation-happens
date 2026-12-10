@@ -286,14 +286,32 @@ window.Visuals = (() => {
     sctx.globalAlpha = 1;
   }
 
-  function resize() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    stage.width = Math.ceil(innerWidth * dpr);
-    stage.height = Math.ceil(innerHeight * dpr);
-    stage.style.width = innerWidth + "px";
-    stage.style.height = innerHeight + "px";
+  // Frame lock: phones resize the viewport when the address bar slides in/out
+  // or when the keyboard opens. Those height-only changes must not rescale the
+  // stage, so we only re-layout when the width really changes.
+  let frameW = 0, frameH = 0;
+  function resize(force) {
+    const w = document.documentElement.clientWidth || innerWidth;
+    const h = Math.max(innerHeight, document.documentElement.clientHeight || 0);
+    const widthChanged = Math.abs(w - frameW) > 2;
+    if (!force && !widthChanged) {
+      // height-only change (address bar / keyboard): keep the tallest frame, no re-layout
+      if (h <= frameH) return false;
+      if (h - frameH < 160) { frameH = h; sizeCanvas(); return false; }
+    }
+    frameW = w;
+    frameH = h;
+    sizeCanvas();
     layoutTarget = sceneFor(scene);
     layout = null;
+    return true;
+  }
+  function sizeCanvas() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    stage.width = Math.ceil(frameW * dpr);
+    stage.height = Math.ceil(frameH * dpr);
+    stage.style.width = frameW + "px";
+    stage.style.height = frameH + "px";
   }
 
   function loop(now) {
@@ -310,11 +328,13 @@ window.Visuals = (() => {
     document.body.dataset.phase = "calm";
     readColors();
     setGroup("drought");
-    resize();
+    resize(true);
+    let rt = 0;
     addEventListener("resize", () => {
-      resize();
-      if (reduce) paint(performance.now());
+      clearTimeout(rt);
+      rt = setTimeout(() => { resize(false); if (reduce) paint(performance.now()); }, 120);
     });
+    addEventListener("orientationchange", () => setTimeout(() => { resize(true); if (reduce) paint(performance.now()); }, 250));
     if (reduce) paint(performance.now());
     else requestAnimationFrame(loop);
   }

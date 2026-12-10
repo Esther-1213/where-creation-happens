@@ -49,13 +49,20 @@ body[data-phase="recovery"] {
 
 * { box-sizing: border-box; min-width: 0; }
 
-html { background: var(--white); }
+html {
+  background: var(--white);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  overflow-x: hidden;
+}
 
 body {
   position: relative;
   z-index: 0;
   margin: 0;
   min-height: 100vh;
+  min-height: 100svh;
   background-color: var(--field);
   color: var(--ink);
   font-family: var(--sans);
@@ -117,8 +124,8 @@ body::after {
 @media (prefers-reduced-motion: no-preference) {
   body::before { animation: glow 26s ease-in-out infinite alternate; }
   @keyframes glow {
-    50% { transform: translate(3vmax, -2vmax) scale(1.06); }
-    to { transform: translate(-3vmax, 2vmax) scale(0.98); }
+    50% { transform: translate(3vmax, -2vmax); }
+    to { transform: translate(-3vmax, 2vmax); }
   }
   body::after { animation: grain 0.9s steps(4) infinite; }
   @keyframes grain {
@@ -182,6 +189,7 @@ main {
   position: relative;
   max-width: 1440px;
   min-height: calc(100vh - 120px);
+  min-height: calc(100svh - 120px);
   margin: 0 auto;
   padding: clamp(20px, 3vw, 40px) var(--gutter) 48px;
   outline: none;
@@ -329,6 +337,7 @@ footer {
   grid-template-rows: auto auto 1fr;
   gap: 0 var(--gutter);
   min-height: calc(100vh - 190px);
+  min-height: calc(100svh - 190px);
 }
 
 .brand {
@@ -752,3 +761,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* frame lock: no pinch/double-tap zoom, no sideways drift, no iOS input zoom */
+body { overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; }
+input, select, textarea { font-size: max(16px, 1em); }
