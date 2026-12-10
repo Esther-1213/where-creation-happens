@@ -1,65 +1,123 @@
 /*
- * Where Does Creation Happen?
- * 규칙 기반 작곡 + Web Audio 렌더링 엔진 (v2 · ambient / neoclassical)
+ * 규칙 기반 작곡 + Web Audio 렌더링 엔진 (v3)
  *
- * - 생성형 AI를 사용하지 않습니다.
- * - 외부 라이브러리가 필요 없습니다. (Tone.js 의존성 제거)
- * - 같은 데이터와 선택은 언제나 같은 음표와 같은 파형을 만듭니다.
- *   (잡음·잔향·휴머나이즈 모두 고정된 시드에서 생성)
- * - 재생과 WAV 저장은 같은 오프라인 렌더 결과를 사용합니다.
+ * - 생성형 AI를 사용하지 않습니다. 외부 라이브러리가 필요 없습니다.
+ * - 같은 데이터와 같은 선택은 언제나 같은 음표·같은 파형을 만듭니다.
+ * - 관객의 선택이 음표 하나하나뿐 아니라 곡의 구조
+ *   (속도, 화성의 빛깔, 주인공 악기, 이야기의 흐름)까지 바꿉니다.
  *
- * 피아노 음원:
- *   1) ./assets/piano/ 에 Salamander 샘플(mp3)이 있으면 사용
- *   2) 없으면 온라인 Salamander 샘플 시도 (tonejs.github.io)
- *   3) 둘 다 불가하면 내장 물리 모델링풍 합성 피아노 사용
+ * 피아노 음원: ./assets/piano/ Salamander → 온라인 Salamander → 내장 합성 피아노
  */
 
 window.ScoreEngine = (() => {
   "use strict";
 
-  /* ── 작가가 고정한 음악 규칙 ───────────── */
-
-  const BPM = 72;
-  const BEAT = 60 / BPM;
-  const BAR = BEAT * 4;
-  const BARS = 15;              // d0 … d14, 하루 = 한 마디
-  const DURATION = BARS * BAR;  // 50초
-  const TAIL = 6;               // 마지막 잔향
+  const BARS = 15;   // d0 … d14, 하루 = 한 마디
+  const TAIL = 6;
   const SR = 44100;
 
-  // D 에올리안(F장조 공통 음집합) 위의 15마디 진행
-  // bass: 베이스 음 pitch class, tones: 화음 구성음 pitch class
-  const CHORDS = [
-    { name: "Dm9",      bass: 2,  tones: [2, 5, 9, 0, 4] },
-    { name: "B♭maj7",   bass: 10, tones: [10, 2, 5, 9] },
-    { name: "F/A",      bass: 9,  tones: [5, 9, 0, 7] },
-    { name: "Csus2",    bass: 0,  tones: [0, 2, 7, 9] },
-    { name: "Dm9",      bass: 2,  tones: [2, 5, 9, 0, 4] },
-    { name: "Gm9",      bass: 7,  tones: [7, 10, 2, 5, 9] },
-    { name: "B♭maj7",   bass: 10, tones: [10, 2, 5, 9] },
-    { name: "A7sus4",   bass: 9,  tones: [9, 2, 4, 7] },
-    { name: "Fmaj7",    bass: 5,  tones: [5, 9, 0, 4] },
-    { name: "C/E",      bass: 4,  tones: [0, 4, 7, 2] },
-    { name: "Dm9",      bass: 2,  tones: [2, 5, 9, 0, 4] },
-    { name: "B♭maj7♯11",bass: 10, tones: [10, 2, 5, 9, 4] },
-    { name: "F/A",      bass: 9,  tones: [5, 9, 0, 7] },
-    { name: "Gm9",      bass: 7,  tones: [7, 10, 2, 5, 9] },
-    { name: "B♭maj9",   bass: 10, tones: [10, 2, 5, 9, 0] }
-  ];
+  const DEFAULTS = {
+    group: "drought",
+    tempo: "walk",
+    mode: "dusk",
+    lead: "piano",
+    photo: "pitch",
+    cond: "filter",
+    water: "sustain",
+    pigment: "on",
+    story: "protect"
+  };
+
+  const OPTIONS = {
+    group: ["drought", "nitrogen", "control"],
+    tempo: ["slow", "walk", "flow"],
+    mode: ["dusk", "dawn", "clear"],
+    lead: ["piano", "strings", "glass"],
+    photo: ["pitch", "invert", "density"],
+    cond: ["filter", "space", "distance"],
+    water: ["sustain", "fixed"],
+    pigment: ["on", "off"],
+    story: ["protect", "pause", "return"]
+  };
+
+  const BPM = { slow: 60, walk: 72, flow: 86 };
+
+  // 화성의 빛깔: 같은 15일, 다른 음계
+  // bass = 베이스 pitch class, tones = 화음 구성음 pitch class
+  const c = (bass, tones, name) => ({ bass, tones, name });
+
+  const PROGRESSIONS = {
+    // 어스름 · D 에올리안 — 차분하고 그늘진
+    dusk: [
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(10, [10, 2, 5, 9], "B♭maj7"),
+      c(9, [5, 9, 0, 7], "F/A"), c(0, [0, 2, 7, 9], "Csus2"),
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(7, [7, 10, 2, 5, 9], "Gm9"),
+      c(10, [10, 2, 5, 9], "B♭maj7"), c(9, [9, 2, 4, 7], "A7sus4"),
+      c(5, [5, 9, 0, 4], "Fmaj7"), c(4, [0, 4, 7, 2], "C/E"),
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(10, [10, 2, 5, 9, 4], "B♭maj7♯11"),
+      c(9, [5, 9, 0, 7], "F/A"), c(7, [7, 10, 2, 5, 9], "Gm9"),
+      c(10, [10, 2, 5, 9, 0], "B♭maj9")
+    ],
+    // 새벽 · D 도리안 — 쓸쓸하지만 빛이 스며드는
+    dawn: [
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(4, [4, 7, 11, 2], "Em7"),
+      c(5, [5, 9, 0, 4], "Fmaj7"), c(7, [7, 11, 2, 4, 9], "G6/9"),
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(9, [9, 0, 4, 7], "Am7"),
+      c(0, [0, 4, 7, 11], "Cmaj7"), c(7, [7, 0, 2, 5], "G7sus4"),
+      c(5, [5, 9, 0, 4], "Fmaj7"), c(4, [4, 7, 11, 2], "Em7"),
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(11, [7, 11, 2, 9], "G/B"),
+      c(0, [0, 4, 7, 11, 2], "Cmaj9"), c(9, [9, 0, 4, 7], "Am7"),
+      c(2, [2, 5, 9, 11, 4], "Dm6/9")
+    ],
+    // 맑음 · F 리디안 — 떠 있는 듯 밝은
+    clear: [
+      c(5, [5, 9, 0, 4, 11], "Fmaj7♯11"), c(5, [7, 11, 2, 5], "G/F"),
+      c(4, [4, 7, 11, 2], "Em7"), c(9, [9, 0, 4, 7], "Am7"),
+      c(5, [5, 9, 0, 4, 7], "Fmaj9"), c(2, [2, 5, 9, 0], "Dm7"),
+      c(7, [7, 11, 2, 4], "G6"), c(4, [0, 4, 7, 2], "C/E"),
+      c(5, [5, 9, 0, 4, 11], "Fmaj7♯11"), c(9, [9, 0, 4, 7], "Am7"),
+      c(2, [2, 5, 9, 0, 4], "Dm9"), c(11, [7, 11, 2, 9], "G/B"),
+      c(0, [0, 4, 7, 11, 2], "Cmaj9"), c(4, [4, 7, 11, 2], "Em7"),
+      c(5, [5, 9, 0, 4, 11], "Fmaj7♯11")
+    ]
+  };
+
+  // 선율이 머무는 높이의 곡선(반음). 이야기 선택에 따라 회복기의 길이 달라집니다.
+  const PHRASE = {
+    protect: [7, 9, 5, 7, 9, 5, 4, 2, 2, 4, 5, 7, 9, 9, 10],
+    pause:   [7, 9, 5, 7, 9, 5, 4, 2, 4, 7, 9, 12, 10, 12, 10],
+    return:  [7, 9, 5, 7, 9, 5, 4, 2, 9, 7, 12, 10, 14, 12, 16]
+  };
 
 
-  // 선율이 머무는 높이의 큰 곡선 (반음 단위, 음역 기준점에서의 거리)
-  // 중반에 가라앉았다가 후반에 천천히 떠오르되, 장조로 해결하지 않고 열린 채 끝납니다.
-  const PHRASE = [7, 9, 5, 7, 9, 5, 4, 2, 4, 7, 9, 12, 10, 12, 10];
+  /* ── 설정 정리 ───────────────────────── */
+
+  function normalize(config = {}) {
+    const out = { ...DEFAULTS };
+    for (const key of Object.keys(OPTIONS)) {
+      if (OPTIONS[key].includes(config[key])) out[key] = config[key];
+    }
+    // v2 설정과의 호환
+    if (config.photo === "space") out.photo = "density";
+    if (config.direction === "invert" && config.photo === "pitch") out.photo = "invert";
+    return out;
+  }
+
+  function timing(config) {
+    const bpm = BPM[normalize(config).tempo];
+    const beat = 60 / bpm;
+    const bar = beat * 4;
+    return { bpm, beat, bar, duration: bar * BARS };
+  }
 
 
   /* ── 결정적 난수 ─────────────────────── */
 
-  function hash(a, b, c = 0) {
+  function hash(a, b, c2 = 0) {
     let h =
       Math.imul(a + 11, 374761393) ^
       Math.imul(b + 17, 668265263) ^
-      Math.imul(c + 23, 2246822519);
+      Math.imul(c2 + 23, 2246822519);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
@@ -79,13 +137,15 @@ window.ScoreEngine = (() => {
     return Object.values(PLANT_DATA.groups).flat();
   }
 
-  function norm(key, value) {
-    // 세 처리군·다섯 날짜에 공통인 범위를 사용합니다.
+  function range(key) {
     const values = allPoints().map(point => point[key].mean);
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const normalized = (value - min) / (max - min || 1);
-    return Math.max(0, Math.min(1, normalized));
+    return [Math.min(...values), Math.max(...values)];
+  }
+
+  function norm(key, value) {
+    // 세 처리군·다섯 날짜에 공통인 범위
+    const [min, max] = range(key);
+    return Math.max(0, Math.min(1, (value - min) / (max - min || 1)));
   }
 
   function ratios(pigments) {
@@ -93,7 +153,6 @@ window.ScoreEngine = (() => {
     return pigments.map(v => v / total);
   }
 
-  // 세 색소 구성비를 전체 데이터 범위에서 0–1로 다시 정규화
   function pigmentNorm(pigments) {
     const current = ratios(pigments);
     const every = allPoints().map(point => ratios(point.pigments));
@@ -106,25 +165,21 @@ window.ScoreEngine = (() => {
   }
 
 
-  /* ── 날짜 사이의 음악적 보간 ──────────── */
+  /* ── 날짜 사이 보간 ──────────────────── */
 
   function at(group, day) {
     const points = PLANT_DATA.groups[group];
-
     const targetDay = Math.max(
       points[0].day,
       Math.min(points[points.length - 1].day, day)
     );
-
     const index = points.findIndex(point => point.day >= targetDay);
-
     if (index <= 0) return points[0];
 
     const before = points[index - 1];
     const after = points[index];
     const amount = (targetDay - before.day) / (after.day - before.day);
-
-    const point = { day: targetDay };
+    const point = { day: targetDay, interpolated: amount > 0 && amount < 1 };
 
     for (const key of ["photo", "cond", "npq", "water", "root"]) {
       point[key] = {
@@ -136,7 +191,6 @@ window.ScoreEngine = (() => {
       (value, i) => value * (1 - amount) + after.pigments[i] * amount
     );
 
-    // 보간한 값은 실제 중간 날짜의 측정값이 아닙니다.
     return point;
   }
 
@@ -147,15 +201,11 @@ window.ScoreEngine = (() => {
 
   function inRange(tones, lo, hi) {
     const out = [];
-    for (let m = lo; m <= hi; m++) {
-      if (tones.includes(pc(m))) out.push(m);
-    }
+    for (let m = lo; m <= hi; m++) if (tones.includes(pc(m))) out.push(m);
     return out;
   }
 
-  function lowest(pitchClass, lo) {
-    return lo + ((pitchClass - lo) % 12 + 12) % 12;
-  }
+  const lowest = (pitchClass, lo) => lo + ((pitchClass - lo) % 12 + 12) % 12;
 
   function nearest(list, target) {
     let best = list[0];
@@ -165,17 +215,24 @@ window.ScoreEngine = (() => {
     return best;
   }
 
+  const phaseOf = day => (day >= 8 ? "recovery" : day >= 2 ? "stress" : "start");
+
 
   /* ── 선택과 데이터로 악보 만들기 ──────── */
 
-  function build(config) {
+  function build(input) {
+    const config = normalize(input);
+    const { beat: BEAT, bar: BAR, duration, bpm } = timing(config);
+    const chords = PROGRESSIONS[config.mode];
+    const phrase = PHRASE[config.story];
+
     const notes = [];
     const frames = [];
-
     let melody = 74;
 
     for (let bar = 0; bar < BARS; bar++) {
       const day = bar;
+      const phase = phaseOf(day);
       const point = at(config.group, day);
       const next = at(config.group, Math.min(14, day + 1));
 
@@ -185,49 +242,62 @@ window.ScoreEngine = (() => {
       const water = norm("water", point.water.mean);
       const root = norm("root", point.root.mean);
 
-      const chord = CHORDS[bar];
+      const chord = chords[bar];
       const time = bar * BAR;
       const last = bar === BARS - 1;
-
-      const level = config.direction === "invert" ? 1 - photo : photo;
       const sustain = config.water === "sustain";
 
-      // 마디 전체의 프레이즈 다이내믹 (작은 아치)
-      const arc = 0.88 + 0.16 * Math.sin(Math.PI * bar / (BARS - 1));
+      // 이야기 선택 → 세기의 큰 흐름
+      let arc = 0.88 + 0.16 * Math.sin(Math.PI * bar / (BARS - 1));
+      if (config.story === "protect") {
+        if (phase === "stress") arc *= 0.74;
+        if (phase === "recovery") arc *= 0.74 + 0.26 * ((bar - 8) / 6);
+      }
+      if (config.story === "return" && phase === "recovery") arc *= 1.08;
 
-      /* 마디별 음향 제어값 */
+      const level = config.photo === "invert" ? 1 - photo : photo;
+
       frames.push({
         time,
         day,
+        phase,
+        chord: chord.name,
+        values: { photo, cond, water, root },
+        raw: {
+          photo: point.photo.mean,
+          cond: point.cond.mean,
+          water: point.water.mean,
+          root: point.root.mean
+        },
+        interpolated: !PLANT_DATA.days.includes(day),
 
-        // 기공전도도 → 밝기(필터) 또는 공간(좌우)
+        // 숨구멍(기공전도도) → 밝기 / 좌우 / 거리
         cutoff: config.cond === "filter" ? 900 + cond * 7600 : 5200,
         stringCutoff: config.cond === "filter" ? 520 + cond * 3600 : 2400,
-        pan: config.cond === "space" ? (cond - 0.5) * 1.3 : 0,
+        pan: config.cond === "space" ? (cond - 0.5) * 1.4 : 0,
+        wet: config.cond === "distance"
+          ? 0.14 + (1 - cond) * 0.9
+          : config.story === "protect" && phase === "stress" ? 0.5 : 0.34,
 
-        // 세 색소 구성비(데이터 전체 범위로 정규화)
         timbre: config.pigment === "on"
           ? pigmentNorm(point.pigments)
           : [0.5, 0.5, 0.5]
       });
 
 
-      /* 피아노 오른손: 분산화음 아르페지오 */
+      /* 피아노 아르페지오 */
 
-      // 광합성률 → 음역(연속) 또는 발음 밀도
-      const low = config.photo === "pitch"
-        ? 48 + Math.round(level * 17)
-        : 55;
-
+      const low = config.photo === "density" ? 55 : 48 + Math.round(level * 17);
       const pool = inRange(chord.tones, low, low + 19);
 
       const contour = bar % 2 === 0
         ? [0, 2, 4, 3, 5, 3, 4, 2]
         : [0, 3, 2, 4, 3, 5, 4, 1];
 
-      const density = config.photo === "space"
-        ? 2 + Math.round(photo * 6)
-        : 6;
+      let density = config.photo === "density" ? 2 + Math.round(photo * 6) : 6;
+      if (config.story === "pause" && phase === "stress") {
+        density = Math.max(1, Math.ceil(density / 2.5));
+      }
 
       const priority = [0, 4, 2, 6, 1, 5, 3, 7];
       const active = new Set(priority.slice(0, density));
@@ -235,49 +305,37 @@ window.ScoreEngine = (() => {
       if (!last) {
         for (let slot = 0; slot < 8; slot++) {
           if (!active.has(slot)) continue;
-
           const idx = Math.min(pool.length - 1, contour[slot]);
-          const jitter = (hash(bar, slot) - 0.5) * 0.022;
-          const lilt = slot % 2 ? 0.028 : 0;
 
           notes.push({
             voice: "piano",
-            time: time + slot * BEAT / 2 + jitter + lilt,
+            time: time + slot * BEAT / 2 +
+              (hash(bar, slot) - 0.5) * 0.022 + (slot % 2 ? 0.028 : 0),
             midi: pool[idx],
-            // 수분 질량 비율 → 지속시간 (페달처럼 머무름)
             dur: sustain ? BEAT * (0.7 + water * 3.3) : BEAT * 1.5,
             vel: arc * (
-              0.34 +
-              (slot === 0 ? 0.1 : 0) +
-              (slot === 4 ? 0.05 : 0) +
+              0.34 + (slot === 0 ? 0.1 : 0) + (slot === 4 ? 0.05 : 0) +
               (hash(bar, slot, 1) - 0.5) * 0.08
             )
           });
         }
       }
 
-
-      /* 피아노 왼손: 저음 한 음 */
-
+      // 왼손 저음
       notes.push({
         voice: "piano",
         time,
         midi: lowest(chord.bass, 36),
-        dur: last
-          ? BAR * 1.6
-          : sustain ? BAR * (0.55 + water * 0.5) : BAR * 0.8,
+        dur: last ? BAR * 1.6 : sustain ? BAR * (0.55 + water * 0.5) : BAR * 0.8,
         vel: 0.4 * arc
       });
 
 
-      /* 피아노 선율: 화음 구성음 위에서 순차 진행 */
+      /* 선율 (주인공 악기) */
 
-      const melodyPool = inRange(chord.tones, low + 12, low + 27);
+      const melodyPool = inRange(chord.tones, low + 12, low + 28);
       const rising = photoNext >= photo;
-
-      // 작가가 고정한 프레이즈 곡선 + 직전 음과의 순차 진행
-      const target =
-        (low + 12 + PHRASE[bar]) * 0.6 + (melody + (rising ? 2 : -2)) * 0.4;
+      const target = (low + 12 + phrase[bar]) * 0.6 + (melody + (rising ? 2 : -2)) * 0.4;
       let first = nearest(melodyPool, target);
 
       if (first === melody && melodyPool.length > 1) {
@@ -287,19 +345,17 @@ window.ScoreEngine = (() => {
       }
 
       notes.push({
-        voice: "piano",
+        voice: "lead",
         time: time + 0.014,
         midi: first,
-        dur: last
-          ? BAR * 1.6
-          : BEAT * (sustain ? 1.6 + water * 2.2 : 2.4),
-        vel: 0.52 * arc,
-        lead: true
+        dur: last ? BAR * 1.6 : BEAT * (sustain ? 1.6 + water * 2.2 : 2.4),
+        vel: 0.52 * arc
       });
-
       melody = first;
 
-      if (!last && (config.photo === "pitch" || density >= 5)) {
+      const quiet = config.story === "pause" && phase === "stress";
+
+      if (!last && !quiet && (config.photo !== "density" || density >= 5)) {
         const i = melodyPool.indexOf(first);
         const step = rising ? 1 : -1;
         let j = i + step;
@@ -307,34 +363,28 @@ window.ScoreEngine = (() => {
         const second = melodyPool[Math.max(0, Math.min(melodyPool.length - 1, j))];
 
         notes.push({
-          voice: "piano",
+          voice: "lead",
           time: time + BEAT * 2.5 + 0.02,
           midi: second,
           dur: BEAT * (sustain ? 1.2 + water * 1.8 : 1.6),
-          vel: 0.44 * arc,
-          lead: true
+          vel: 0.44 * arc
         });
-
         melody = second;
       }
 
 
       /* 현악 패드 */
 
-      const voicing = inRange(chord.tones, 50, 67).slice(-4);
-
       notes.push({
         voice: "strings",
         time: Math.max(0, time - 0.2),
-        midis: voicing,
-        dur: last
-          ? BAR * 1.9
-          : sustain ? BAR * (0.55 + water * 0.7) : BAR * 0.95,
+        midis: inRange(chord.tones, 50, 67).slice(-4),
+        dur: last ? BAR * 1.9 : sustain ? BAR * (0.55 + water * 0.7) : BAR * 0.95,
         vel: 0.5
       });
 
 
-      /* 첼로 저음: 뿌리 건조중량 배분 비율 → 강도 */
+      /* 첼로: 뿌리 비율 → 강도 (작가 고정) */
 
       notes.push({
         voice: "cello",
@@ -345,13 +395,13 @@ window.ScoreEngine = (() => {
       });
 
 
-      /* 유리 배음층 (β카로틴 비율이 음량을 조절) */
+      /* 유리 배음층 (β카로틴) */
 
-      const glassSlots = bar % 2 === 0 ? [0, 6] : [0];
+      let glassSlots = bar % 2 === 0 ? [0, 6] : [0];
+      if (config.story === "return" && phase === "recovery") glassSlots = [0, 3, 6];
 
       for (const slot of glassSlots) {
         if (last && slot !== 0) continue;
-
         notes.push({
           voice: "glass",
           time: time + slot * BEAT / 2 + 0.03,
@@ -365,11 +415,15 @@ window.ScoreEngine = (() => {
     return {
       notes,
       frames,
-      duration: DURATION,
+      bpm,
+      beat: BEAT,
+      bar: BAR,
+      bars: BARS,
+      duration,
       tail: TAIL,
-      chords: CHORDS.map(chord => chord.name),
-      config: { ...config },
-      version: "living-score-2.0"
+      chords: chords.map(ch => ch.name),
+      config,
+      version: "plantune-3.0"
     };
   }
 
@@ -387,10 +441,9 @@ window.ScoreEngine = (() => {
     return names[pc(midi)] + (Math.floor(midi / 12) - 1);
   }
 
-  function decoder() {
-    const Offline =
-      window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    return new Offline(2, 1, SR);
+  function offline(channels, length) {
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    return new Offline(channels, length, SR);
   }
 
   function decode(context, bytes) {
@@ -406,19 +459,17 @@ window.ScoreEngine = (() => {
     const timer = setTimeout(() => controller && controller.abort(), timeoutMs);
 
     try {
-      const context = decoder();
-      const entries = await Promise.all(
+      const context = offline(2, 1);
+      return await Promise.all(
         SAMPLE_MIDIS.map(async midi => {
           const response = await fetch(
             base + salamanderName(midi) + ".mp3",
             controller ? { signal: controller.signal } : undefined
           );
           if (!response.ok) throw new Error("sample missing");
-          const bytes = await response.arrayBuffer();
-          return { midi, buffer: await decode(context, bytes) };
+          return { midi, buffer: await decode(context, await response.arrayBuffer()) };
         })
       );
-      return entries;
     } finally {
       clearTimeout(timer);
     }
@@ -427,38 +478,28 @@ window.ScoreEngine = (() => {
   // 합성 피아노: 비조화 배음 + 이중 감쇠 + 복현 디튠 + 해머 잡음
   function synthNote(midi) {
     const f0 = 440 * Math.pow(2, (midi - 69) / 12);
-    const seconds = 6;
-    const length = Math.floor(SR * seconds);
+    const length = Math.floor(SR * 6);
     const out = new Float32Array(length);
     const random = rng(midi * 7919 + 13);
 
     const B = 0.00007 * Math.pow(2, (midi - 36) / 16);
     const detunes = midi < 40 ? [0] : midi < 52 ? [-0.8, 0.8] : [-1.2, 0.1, 1.0];
     const T0 = Math.min(7, 2.6 * Math.pow(261.6 / f0, 0.6));
-    const strike = 1 / 7.3;
 
     for (let n = 1; n <= 20; n++) {
       const fn = n * f0 * Math.sqrt(1 + B * n * n);
       if (fn > 10000) break;
 
-      const comb = Math.abs(Math.sin(Math.PI * n * strike)) + 0.15;
-      const amp =
-        (1 / Math.pow(n, 1.05)) * Math.exp(-(n - 1) / 4.5) * comb /
-        detunes.length;
-
+      const comb = Math.abs(Math.sin(Math.PI * n / 7.3)) + 0.15;
+      const amp = (1 / Math.pow(n, 1.05)) * Math.exp(-(n - 1) / 4.5) * comb / detunes.length;
       const tauFast = (T0 * 0.16) / (1 + 0.45 * (n - 1));
       const tauSlow = T0 / (1 + 0.28 * (n - 1));
       const dFast = Math.exp(-1 / (tauFast * SR));
       const dSlow = Math.exp(-1 / (tauSlow * SR));
-
-      const limit = Math.min(
-        length,
-        Math.ceil(tauSlow * SR * Math.log(amp / 1e-5 + 1))
-      );
+      const limit = Math.min(length, Math.ceil(tauSlow * SR * Math.log(amp / 1e-5 + 1)));
 
       for (const cents of detunes) {
-        const f = fn * Math.pow(2, cents / 1200);
-        const w = (2 * Math.PI * f) / SR;
+        const w = (2 * Math.PI * fn * Math.pow(2, cents / 1200)) / SR;
         const k = 2 * Math.cos(w);
         const phase = random() * 2 * Math.PI;
         let y1 = Math.sin(phase - w);
@@ -477,9 +518,7 @@ window.ScoreEngine = (() => {
       }
     }
 
-    // 해머 접촉 잡음 (펠트 느낌으로 부드럽게)
-    const cutoff = Math.min(3500, f0 * 7);
-    const a = Math.exp((-2 * Math.PI * cutoff) / SR);
+    const a = Math.exp((-2 * Math.PI * Math.min(3500, f0 * 7)) / SR);
     let lp = 0;
     let env = 0.06;
     const dEnv = Math.exp(-1 / (0.007 * SR));
@@ -489,27 +528,23 @@ window.ScoreEngine = (() => {
       env *= dEnv;
     }
 
-    // 2.5ms 어택 램프
     const ramp = Math.floor(SR * 0.0025);
     for (let i = 0; i < ramp; i++) out[i] *= i / ramp;
 
     let peak = 0;
     for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(out[i]));
-    const scale = 0.7 / (peak || 1);
-    for (let i = 0; i < length; i++) out[i] *= scale;
-
+    for (let i = 0; i < length; i++) out[i] *= 0.7 / (peak || 1);
     return out;
   }
 
   async function synthPiano() {
-    const context = decoder();
+    const context = offline(2, 1);
     const entries = [];
     for (const midi of SAMPLE_MIDIS) {
       const data = synthNote(midi);
       const buffer = context.createBuffer(1, data.length, SR);
       buffer.getChannelData(0).set(data);
       entries.push({ midi, buffer });
-      // 화면이 멈추지 않도록 잠시 양보
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     return entries;
@@ -524,10 +559,7 @@ window.ScoreEngine = (() => {
           return local;
         } catch {
           try {
-            const online = await loadSamples(
-              "https://tonejs.github.io/audio/salamander/",
-              8000
-            );
+            const online = await loadSamples("https://tonejs.github.io/audio/salamander/", 8000);
             pianoKind = "sampled";
             return online;
           } catch {
@@ -541,47 +573,47 @@ window.ScoreEngine = (() => {
   }
 
 
-  /* ── 잔향 임펄스 응답 (결정적) ─────────── */
+  /* ── 잔향 (결정적) ───────────────────── */
 
-  function impulse(context, seconds = 4.6, rt60 = 3.4) {
+  let irCache = null;
+
+  function impulse(context) {
+    const seconds = 3.8;
+    const rt60 = 3.2;
     const length = Math.floor(SR * seconds);
     const buffer = context.createBuffer(2, length, SR);
-    const predelay = Math.floor(SR * 0.022);
 
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
-      const random = rng(9001 + ch * 77);
-      let lp = 0;
-
-      for (let i = predelay; i < length; i++) {
-        const t = (i - predelay) / SR;
-        const decay = Math.exp((-6.9 * t) / rt60);
-        // 시간이 지날수록 고역이 먼저 사라지는 감쇠
-        const cutoff = 9000 * Math.exp(-t * 1.1) + 900;
-        const a = Math.exp((-2 * Math.PI * cutoff) / SR);
-        lp = (1 - a) * (random() * 2 - 1) + a * lp;
-        const fadeIn = Math.min(1, t / 0.012);
-        data[i] = lp * decay * fadeIn;
-      }
-
-      // 초기 반사음
-      const taps = [0.011, 0.019, 0.027, 0.037, 0.049];
-      taps.forEach((tap, i) => {
-        const index = Math.floor(SR * (tap + ch * 0.0031));
-        data[index] += (ch ? -1 : 1) * 0.45 * Math.pow(0.72, i);
+    if (!irCache) {
+      irCache = [0, 1].map(ch => {
+        const data = new Float32Array(length);
+        const random = rng(9001 + ch * 77);
+        const predelay = Math.floor(SR * 0.022);
+        let lp = 0;
+        for (let i = predelay; i < length; i++) {
+          const t = (i - predelay) / SR;
+          const cutoff = 9000 * Math.exp(-t * 1.1) + 900;
+          const a = Math.exp((-2 * Math.PI * cutoff) / SR);
+          lp = (1 - a) * (random() * 2 - 1) + a * lp;
+          data[i] = lp * Math.exp((-6.9 * t) / rt60) * Math.min(1, t / 0.012);
+        }
+        [0.011, 0.019, 0.027, 0.037, 0.049].forEach((tap, i) => {
+          data[Math.floor(SR * (tap + ch * 0.0031))] += (ch ? -1 : 1) * 0.45 * Math.pow(0.72, i);
+        });
+        return data;
       });
     }
 
+    buffer.getChannelData(0).set(irCache[0]);
+    buffer.getChannelData(1).set(irCache[1]);
     return buffer;
   }
 
 
   /* ── 신호 흐름 ───────────────────────── */
 
-  function graph(context, destination) {
+  function graph(context, destination, beat) {
     const node = { sources: [] };
 
-    // 마스터: 버스 → 글루 컴프 → 리미터 → 출력
     node.master = context.createGain();
     node.master.gain.value = 0.9;
 
@@ -603,7 +635,6 @@ window.ScoreEngine = (() => {
     glue.connect(limiter);
     limiter.connect(destination || context.destination);
 
-    // 잔향
     node.reverb = context.createConvolver();
     node.reverb.buffer = impulse(context);
     const reverbOut = context.createGain();
@@ -611,12 +642,12 @@ window.ScoreEngine = (() => {
     node.reverb.connect(reverbOut);
     reverbOut.connect(node.master);
 
-    // 스테레오 핑퐁 딜레이 (점8분)
+    // 점8분 핑퐁 딜레이
     node.delay = context.createGain();
     const dl = context.createDelay(2);
     const dr = context.createDelay(2);
-    dl.delayTime.value = BEAT * 0.75;
-    dr.delayTime.value = BEAT * 0.75;
+    dl.delayTime.value = beat * 0.75;
+    dr.delayTime.value = beat * 0.75;
     const fb = context.createGain();
     fb.gain.value = 0.3;
     const dlp = context.createBiquadFilter();
@@ -633,21 +664,21 @@ window.ScoreEngine = (() => {
     dr.connect(pr);
     dr.connect(fb);
     fb.connect(dlp);
-    pl.connect(node.master);
-    pr.connect(node.master);
-    pl.connect(node.reverb);
-    pr.connect(node.reverb);
+    for (const p of [pl, pr]) {
+      p.connect(node.master);
+      p.connect(node.reverb);
+    }
 
     function bus(dry, rev, del) {
       const out = context.createGain();
-      const d = context.createGain();
-      d.gain.value = dry;
-      out.connect(d);
-      d.connect(node.master);
-      const r = context.createGain();
-      r.gain.value = rev;
-      out.connect(r);
-      r.connect(node.reverb);
+      out.dry = context.createGain();
+      out.dry.gain.value = dry;
+      out.connect(out.dry);
+      out.dry.connect(node.master);
+      out.rev = context.createGain();
+      out.rev.gain.value = rev;
+      out.connect(out.rev);
+      out.rev.connect(node.reverb);
       if (del) {
         const s = context.createGain();
         s.gain.value = del;
@@ -657,7 +688,7 @@ window.ScoreEngine = (() => {
       return out;
     }
 
-    // 피아노 버스: 필터(기공전도도·엽록소a) → 패너 → 레벨(엽록소b)
+    // 피아노 버스
     node.pianoIn = context.createGain();
     node.pianoFilter = context.createBiquadFilter();
     node.pianoFilter.type = "lowpass";
@@ -683,7 +714,14 @@ window.ScoreEngine = (() => {
     node.stringsFilter.connect(node.stringsPan);
     node.stringsPan.connect(node.stringsLevel);
 
-    // 현악 비브라토
+    // 독주 현 (주인공이 현악일 때) — 피아노와 같은 필터·패너를 지납니다
+    node.soloIn = context.createGain();
+    const soloLp = context.createBiquadFilter();
+    soloLp.type = "lowpass";
+    soloLp.frequency.value = 3200;
+    node.soloIn.connect(soloLp);
+    soloLp.connect(node.pianoFilter);
+
     node.vibrato = context.createOscillator();
     node.vibrato.frequency.value = 4.7;
     node.vibratoDepth = context.createGain();
@@ -692,7 +730,11 @@ window.ScoreEngine = (() => {
     node.vibrato.start(0);
     node.sources.push(node.vibrato);
 
-    // 첼로 버스
+    node.soloVibrato = context.createGain();
+    node.soloVibrato.gain.value = 11;
+    node.vibrato.connect(node.soloVibrato);
+
+    // 첼로
     node.celloIn = context.createGain();
     const clp = context.createBiquadFilter();
     clp.type = "lowpass";
@@ -702,10 +744,10 @@ window.ScoreEngine = (() => {
     node.celloIn.connect(clp);
     clp.connect(node.celloLevel);
 
-    // 유리 배음층 버스 (β카로틴)
+    // 유리 배음층
     node.glassLevel = bus(0.45, 0.8, 0.28);
 
-    // 공기 (아주 작은 실내 잡음, 결정적)
+    // 공기
     const air = context.createBuffer(2, SR * 4, SR);
     for (let ch = 0; ch < 2; ch++) {
       const data = air.getChannelData(ch);
@@ -731,14 +773,12 @@ window.ScoreEngine = (() => {
   }
 
 
-  /* ── 악기 연주 ───────────────────────── */
+  /* ── 악기 ────────────────────────────── */
 
-  function playPiano(context, node, samples, note, time) {
+  function playPiano(context, node, samples, note, time, boost = 1) {
     let best = samples[0];
     for (const sample of samples) {
-      if (Math.abs(sample.midi - note.midi) < Math.abs(best.midi - note.midi)) {
-        best = sample;
-      }
+      if (Math.abs(sample.midi - note.midi) < Math.abs(best.midi - note.midi)) best = sample;
     }
 
     const source = context.createBufferSource();
@@ -746,50 +786,71 @@ window.ScoreEngine = (() => {
     source.playbackRate.value = Math.pow(2, (note.midi - best.midi) / 12);
 
     const vel = Math.max(0.05, Math.min(1, note.vel));
-
-    // 세기에 따라 밝기가 바뀌는 해머
     const tone = context.createBiquadFilter();
     tone.type = "lowpass";
     tone.frequency.value = 900 + vel * vel * 9000;
     tone.Q.value = 0.3;
 
     const gain = context.createGain();
-    const peak = Math.pow(vel, 1.5) * (note.lead ? 1.15 : 1) * 0.9;
-    gain.gain.setValueAtTime(peak, time);
-    // 댐퍼: 지속시간 뒤 부드럽게 소멸
+    gain.gain.setValueAtTime(Math.pow(vel, 1.5) * 0.9 * boost, time);
     gain.gain.setTargetAtTime(0, time + note.dur, 0.18);
 
     source.connect(tone);
     tone.connect(gain);
     gain.connect(node.pianoIn);
-
     source.start(time);
     source.stop(time + note.dur + 1.4);
     node.sources.push(source);
   }
 
+  function playSolo(context, node, note, time) {
+    const frequency = 440 * Math.pow(2, (note.midi - 69) / 12);
+    const env = context.createGain();
+    const peak = note.vel * 0.11;
+    const end = time + note.dur;
+    env.gain.setValueAtTime(0, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.22);
+    env.gain.setTargetAtTime(peak * 0.8, time + 0.22, 0.6);
+    env.gain.setTargetAtTime(0, end, 0.32);
+    env.connect(node.soloIn);
+
+    for (const [type, cents, level] of [["sawtooth", -4, 1], ["sawtooth", 5, 1], ["triangle", 0, 1.4]]) {
+      const osc = context.createOscillator();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      osc.detune.value = cents;
+      node.soloVibrato.connect(osc.detune);
+      const g = context.createGain();
+      g.gain.value = level;
+      osc.connect(g);
+      g.connect(env);
+      osc.start(time);
+      osc.stop(end + 1.8);
+      node.sources.push(osc);
+    }
+  }
+
   function playStrings(context, node, note, time) {
     const attack = 1.3;
-    const release = 1.6;
+    const hold = time + Math.max(attack, note.dur);
 
     for (const midi of note.midis) {
-      const frequency = 440 * Math.pow(2, (midi - 69) / 12);
       const env = context.createGain();
       env.gain.setValueAtTime(0, time);
-      env.gain.linearRampToValueAtTime(note.vel * 0.068, time + attack);
-      env.gain.setValueAtTime(note.vel * 0.068, time + Math.max(attack, note.dur));
-      env.gain.setTargetAtTime(0, time + Math.max(attack, note.dur), release / 3);
+      env.gain.linearRampToValueAtTime(note.vel * 0.09, time + attack);
+      env.gain.setValueAtTime(note.vel * 0.09, hold);
+      env.gain.setTargetAtTime(0, hold, 0.55);
       env.connect(node.stringsIn);
 
-      for (const cents of [-9, 0, 8]) {
+      for (const cents of [-7, 7]) {
         const osc = context.createOscillator();
         osc.type = "sawtooth";
-        osc.frequency.value = frequency;
+        osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
         osc.detune.value = cents;
         node.vibratoDepth.connect(osc.detune);
         osc.connect(env);
         osc.start(time);
-        osc.stop(time + Math.max(attack, note.dur) + release * 2.5);
+        osc.stop(hold + 4);
         node.sources.push(osc);
       }
     }
@@ -813,7 +874,6 @@ window.ScoreEngine = (() => {
     sub.frequency.value = frequency / 2;
     const subGain = context.createGain();
     subGain.gain.value = 1.1;
-
     saw.connect(env);
     sub.connect(subGain);
     subGain.connect(env);
@@ -826,14 +886,9 @@ window.ScoreEngine = (() => {
     node.sources.push(saw, sub);
   }
 
-  function playGlass(context, node, note, time) {
+  function playGlass(context, node, note, time, boost = 1) {
     const frequency = 440 * Math.pow(2, (note.midi - 69) / 12);
-    const partials = [
-      [1, 1, 1.5],
-      [2, 0.32, 0.8],
-      [3, 0.12, 0.45],
-      [4.17, 0.06, 0.25]
-    ];
+    const partials = [[1, 1, 1.5], [2, 0.32, 0.8], [3, 0.12, 0.45], [4.17, 0.06, 0.25]];
 
     for (const [ratio, amp, tau] of partials) {
       if (frequency * ratio > 14000) continue;
@@ -842,25 +897,27 @@ window.ScoreEngine = (() => {
       osc.frequency.value = frequency * ratio;
       const env = context.createGain();
       env.gain.setValueAtTime(0, time);
-      env.gain.linearRampToValueAtTime(note.vel * amp * 0.15, time + 0.004);
-      env.gain.setTargetAtTime(0, time + 0.004, tau);
+      env.gain.linearRampToValueAtTime(note.vel * amp * 0.15 * boost, time + 0.004);
+      env.gain.setTargetAtTime(0, time + 0.004, tau * (boost > 1 ? 1.6 : 1));
       osc.connect(env);
       env.connect(node.glassLevel);
       osc.start(time);
-      osc.stop(time + tau * 7);
+      osc.stop(time + tau * 11);
       node.sources.push(osc);
     }
   }
 
 
-  /* ── 악보를 오디오 시간에 예약 ─────────── */
+  /* ── 예약 ────────────────────────────── */
 
-  function schedule(context, node, score, samples, offset) {
+  function schedule(context, node, score, samples, offset, from = 0) {
+    const lead = score.config.lead;
+
     score.frames.forEach((frame, index) => {
-      const time = offset + frame.time;
+      const time = Math.max(0, offset + frame.time);
       const [chlA, chlB, carotene] = frame.timbre;
       const set = (param, value, glide) => {
-        if (index === 0) param.setValueAtTime(value, 0);
+        if (index === 0 || frame.time <= from) param.setValueAtTime(value, Math.max(0, time));
         else param.setTargetAtTime(value, time, glide);
       };
 
@@ -870,12 +927,21 @@ window.ScoreEngine = (() => {
       set(node.stringsPan.pan, -frame.pan * 0.5, 0.8);
       set(node.pianoLevel.gain, 0.72 + chlB * 0.56, 0.5);
       set(node.glassLevel.gain, 0.08 + carotene * 0.9, 0.5);
+      set(node.pianoLevel.rev.gain, frame.wet, 0.7);
+      set(node.pianoLevel.dry.gain, 1.05 - frame.wet * 0.55, 0.7);
+      set(node.stringsLevel.rev.gain, 0.45 + frame.wet * 0.8, 0.9);
     });
 
     for (const note of score.notes) {
+      if (note.time < from - 0.05) continue;
       const time = offset + Math.max(0, note.time);
 
       if (note.voice === "piano") playPiano(context, node, samples, note, time);
+      else if (note.voice === "lead") {
+        if (lead === "strings") playSolo(context, node, note, time);
+        else if (lead === "glass") playGlass(context, node, { ...note, midi: Math.min(96, note.midi + 12) }, time, 2.4);
+        else playPiano(context, node, samples, note, time, 1.15);
+      }
       else if (note.voice === "strings") playStrings(context, node, note, time);
       else if (note.voice === "cello") playCello(context, node, note, time);
       else if (note.voice === "glass") playGlass(context, node, note, time);
@@ -887,19 +953,15 @@ window.ScoreEngine = (() => {
 
   const cache = new Map();
 
-  async function renderBuffer(config) {
+  async function renderBuffer(input) {
+    const config = normalize(input);
     const samples = await preparePiano();
     const key = pianoKind + JSON.stringify(config);
-
     if (cache.has(key)) return cache.get(key);
 
     const score = build(config);
-    const Offline =
-      window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const length = Math.ceil((score.duration + TAIL) * SR);
-    const context = new Offline(2, length, SR);
-
-    const node = graph(context);
+    const context = offline(2, Math.ceil((score.duration + TAIL) * SR));
+    const node = graph(context, null, score.beat);
     schedule(context, node, score, samples, 0.05);
 
     const buffer = await new Promise((resolve, reject) => {
@@ -908,9 +970,8 @@ window.ScoreEngine = (() => {
       if (result && result.then) result.then(resolve, reject);
     });
 
-    // 피크 -1.5 dBFS로 정규화 (최대 2배까지만 증폭)
     let peak = 0;
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    for (let ch = 0; ch < 2; ch++) {
       const data = buffer.getChannelData(ch);
       for (let i = 0; i < data.length; i++) {
         const v = Math.abs(data[i]);
@@ -918,44 +979,91 @@ window.ScoreEngine = (() => {
       }
     }
     const gain = Math.min(2, 0.84 / (peak || 1));
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const fade = Math.floor(SR * 0.5);
+    for (let ch = 0; ch < 2; ch++) {
       const data = buffer.getChannelData(ch);
       for (let i = 0; i < data.length; i++) data[i] *= gain;
+      for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade;
     }
 
-    // 끝부분 0.5초 페이드
-    const fade = Math.floor(SR * 0.5);
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-      const data = buffer.getChannelData(ch);
-      for (let i = 0; i < fade; i++) {
-        data[data.length - 1 - i] *= i / fade;
-      }
-    }
-
-    if (cache.size > 12) cache.delete(cache.keys().next().value);
+    if (cache.size > 8) cache.delete(cache.keys().next().value);
     cache.set(key, buffer);
     return buffer;
   }
 
 
-  /* ── 실시간 재생·정지 ────────────────── */
+  /* ── 파형 분석: 무엇이 어떻게 바뀌었나 ── */
 
-  // 오프라인 렌더의 평균 정규화 배율과 맞춘 실시간 음량
-  const LIVE_TRIM = 1.0;
+  function analyze(buffer, score, columns = 900) {
+    const left = buffer.getChannelData(0);
+    const right = buffer.getChannelData(1);
+    const length = buffer.length;
+    const peaks = [];
+    const step = Math.floor(length / columns);
+
+    for (let col = 0; col < columns; col++) {
+      let min = 0;
+      let max = 0;
+      const start = col * step;
+      for (let i = start; i < start + step; i += 4) {
+        const v = (left[i] + right[i]) * 0.5;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      peaks.push([min, max]);
+    }
+
+    // 마디별: 크기(RMS dB), 밝기(고역 비율), 좌우(밸런스)
+    const bars = score.frames.map((frame, i) => {
+      const a = Math.floor((frame.time + 0.05) * SR);
+      const b = Math.min(length, Math.floor((frame.time + score.bar + 0.05) * SR));
+      let energy = 0;
+      let diff = 0;
+      let l = 0;
+      let r = 0;
+      let prev = 0;
+      for (let k = a; k < b; k += 2) {
+        const v = (left[k] + right[k]) * 0.5;
+        energy += v * v;
+        diff += (v - prev) * (v - prev);
+        prev = v;
+        l += left[k] * left[k];
+        r += right[k] * right[k];
+      }
+      const n = Math.max(1, (b - a) / 2);
+      const notes = score.notes.filter(
+        note => (note.voice === "piano" || note.voice === "lead") &&
+          note.time >= frame.time - 0.1 && note.time < frame.time + score.bar - 0.1
+      );
+      const pitched = notes.filter(note => note.voice === "lead" || note.midi > 48);
+      return {
+        day: frame.day,
+        loud: 10 * Math.log10(energy / n + 1e-12),
+        bright: Math.sqrt(diff / (energy + 1e-12)),
+        pan: (r - l) / (r + l + 1e-12),
+        count: notes.length,
+        pitch: pitched.reduce((s, x) => s + x.midi, 0) / (pitched.length || 1),
+        index: i
+      };
+    });
+
+    return { peaks, bars, duration: length / SR };
+  }
+
+
+  /* ── 재생 ────────────────────────────── */
 
   let context = null;
   let output = null;
   let live = null;
   let startAt = 0;
+  let startFrom = 0;
   let token = 0;
   let volumeDb = -6;
 
   function unlock() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-
-    if (!AudioContextClass) {
-      return Promise.reject(new Error("Web Audio unavailable"));
-    }
+    if (!AudioContextClass) return Promise.reject(new Error("Web Audio unavailable"));
 
     if (!context) {
       context = new AudioContextClass({ latencyHint: "playback" });
@@ -963,73 +1071,81 @@ window.ScoreEngine = (() => {
       output.gain.value = Math.pow(10, volumeDb / 20);
       output.connect(context.destination);
     }
-
     return context.resume();
   }
 
   function setVolume(decibels) {
     volumeDb = decibels;
-    if (output) {
-      output.gain.setTargetAtTime(
-        Math.pow(10, decibels / 20),
-        context.currentTime,
-        0.05
-      );
+    if (output) output.gain.setTargetAtTime(Math.pow(10, decibels / 20), context.currentTime, 0.05);
+  }
+
+  function attach(nodeOrSource, fade, limit) {
+    if (limit) {
+      fade.gain.setValueAtTime(1, startAt + limit - 1.2);
+      fade.gain.linearRampToValueAtTime(0, startAt + limit);
     }
   }
 
-  async function play(config, options = {}) {
+  // 실시간 합성 재생: 질문 화면의 미리듣기용. from(초)부터 limit(초)만큼.
+  async function play(input, options = {}) {
     const mine = ++token;
     await unlock();
     const samples = await preparePiano();
-
-    if (mine !== token) {
-      throw new Error("cancelled");
-    }
+    if (mine !== token) throw new Error("cancelled");
 
     stop();
     token = mine;
 
-    const score = build(config);
-
+    const score = build(input);
+    const from = Math.max(0, options.from || 0);
     const fade = context.createGain();
-    fade.gain.value = LIVE_TRIM;
     fade.connect(output);
 
-    const node = graph(context, fade);
+    const node = graph(context, fade, score.beat);
     startAt = context.currentTime + 0.15;
+    startFrom = from;
+    schedule(context, node, score, samples, startAt - from, from);
+    attach(node, fade, options.limit);
 
-    schedule(context, node, score, samples, startAt);
-
-    const end = options.limit || score.duration + TAIL;
-
-    if (options.limit) {
-      fade.gain.setValueAtTime(LIVE_TRIM, startAt + options.limit - 1.5);
-      fade.gain.linearRampToValueAtTime(0, startAt + options.limit);
-    }
-
-    live = { node, fade, end };
+    live = { node, fade };
     return score;
+  }
+
+  // 미리 렌더한 버퍼 재생: 결과 화면 (파형과 정확히 같은 소리)
+  async function playBuffer(buffer, options = {}) {
+    await unlock();
+    stop();
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const fade = context.createGain();
+    source.connect(fade);
+    fade.connect(output);
+    const from = Math.max(0, options.from || 0);
+    startAt = context.currentTime + 0.06;
+    startFrom = from;
+    source.start(startAt, from);
+    attach(source, fade, options.limit);
+    source.onended = () => {
+      if (live && live.source === source) live = null;
+    };
+    live = { source, fade, node: { sources: [source] } };
   }
 
   function stop() {
     token++;
     if (!live) return;
-
     const { node, fade } = live;
     live = null;
-
     const now = context.currentTime;
     fade.gain.cancelScheduledValues(now);
     fade.gain.setValueAtTime(fade.gain.value, now);
     fade.gain.linearRampToValueAtTime(0, now + 0.08);
-
     setTimeout(() => {
       for (const source of node.sources) {
         try {
           source.stop();
         } catch {
-          /* not started or already stopped */
+          /* already stopped */
         }
       }
       fade.disconnect();
@@ -1037,18 +1153,14 @@ window.ScoreEngine = (() => {
   }
 
 
-  /* ── AudioBuffer → WAV ───────────────── */
+  /* ── WAV ─────────────────────────────── */
 
   function wav(buffer) {
     const channels = buffer.numberOfChannels;
     const length = buffer.length;
-    const arrayBuffer = new ArrayBuffer(44 + length * channels * 2);
-    const view = new DataView(arrayBuffer);
-
+    const view = new DataView(new ArrayBuffer(44 + length * channels * 2));
     const text = (offset, value) => {
-      for (let i = 0; i < value.length; i++) {
-        view.setUint8(offset + i, value.charCodeAt(i));
-      }
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
     };
 
     text(0, "RIFF");
@@ -1065,10 +1177,7 @@ window.ScoreEngine = (() => {
     text(36, "data");
     view.setUint32(40, length * channels * 2, true);
 
-    const data = Array.from({ length: channels }, (_, ch) =>
-      buffer.getChannelData(ch)
-    );
-
+    const data = Array.from({ length: channels }, (_, ch) => buffer.getChannelData(ch));
     let offset = 44;
     for (let i = 0; i < length; i++) {
       for (let ch = 0; ch < channels; ch++) {
@@ -1077,8 +1186,7 @@ window.ScoreEngine = (() => {
         offset += 2;
       }
     }
-
-    return new Blob([arrayBuffer], { type: "audio/wav" });
+    return new Blob([view.buffer], { type: "audio/wav" });
   }
 
   async function render(config) {
@@ -1086,34 +1194,32 @@ window.ScoreEngine = (() => {
   }
 
 
-  /* ── 다른 파일에서 사용하는 기능 ──────── */
-
   return {
     build,
     play,
+    playBuffer,
     stop,
     render,
+    renderBuffer,
+    analyze,
+    wav,
     unlock,
     setVolume,
-
-    // 첫 화면에서 미리 피아노 음원을 준비합니다.
+    normalize,
+    timing,
     warm: () => preparePiano().catch(() => {}),
 
-    BPM,
-    BAR,
+    DEFAULTS,
+    OPTIONS,
     BARS,
-    DURATION,
-    CHORDS,
+    PROGRESSIONS,
     norm,
+    range,
     at,
+    phaseOf,
 
     playing: () => Boolean(live),
-
-    elapsed: () =>
-      live && context
-        ? Math.max(0, context.currentTime - startAt)
-        : 0,
-
+    elapsed: () => (live && context ? Math.max(0, context.currentTime - startAt) + startFrom : 0),
     sampled: () => pianoKind === "sampled",
     pianoKind: () => pianoKind
   };
