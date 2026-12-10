@@ -353,23 +353,32 @@ const ICON = {
   grid: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>`
 };
 
+// 데이터가 흘러가는 띠
+function ticker(group) {
+  const pts = PLANT_DATA.groups[group];
+  const line = pts.map(p =>
+    `<span>D${String(p.day).padStart(2, "0")}</span> ${t("일하는 힘", "LEAF WORK")} ${p.photo.mean.toFixed(2)} · ${t("숨구멍", "PORES")} ${p.cond.mean.toFixed(3)} · ${t("물", "WATER")} ${(p.water.mean * 100).toFixed(1)}%`
+  ).join(" <b>✱</b> ");
+  return `
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">${line} <b>✱</b> ${line} <b>✱</b></div>
+    </div>`;
+}
+
 function homeView() {
-  const words = t("Where|does|creation|happen?", "Where|does|creation|happen?").split("|");
-  const bottom = t("사실에서|해석으로,|당신이|작곡한다", "From|fact|to|your|reading").split("|");
   return `
     <div class="hero">
-      <p class="scatter" aria-hidden="true">${words.map(w => `<span>${w}</span>`).join("")}</p>
-      <h1 class="brand"><span class="b1">Plan</span><span class="b2">tune</span></h1>
+      <h1 class="brand"><span>PLAN</span><span>TUNE</span></h1>
+      <p class="hero-q">Where does<br>creation happen?</p>
       <p class="sr-only">${t(
-        "뒤에 보이는 점묘 그림은 가뭄을 겪은 토마토예요. 다섯 측정일이 다섯 잎이고, 잎의 크기와 숫자는 그날 잎이 일한 힘이에요.",
-        "The dot drawing behind is the drought tomato: five measured days as five leaves, sized by how hard the leaf worked."
+        "뒤의 픽셀 그림은 가뭄을 겪은 토마토예요. 다섯 측정일이 다섯 잎이고, 잎의 크기와 숫자는 그날 잎이 일한 힘이에요.",
+        "The pixel drawing is the drought tomato: five measured days as five leaves, sized by how hard the leaf worked."
       )}</p>
 
       ${win({
         cls: "hero-win",
         tabs: [
           `${ICON.leaf} ${t("표본", "Specimen")}`,
-          `${ICON.sound} ${t("소리", "Sound")}`,
           `<a href="#gallery">${ICON.archive} ${t("기록", "Archive")}</a>`
         ],
         active: 0,
@@ -382,9 +391,8 @@ function homeView() {
             "토마토 한 그루의 14일이 음악이 됩니다. 어떻게 들릴지는 당신이 정해요.",
             "Fourteen days of a tomato plant become music. You decide how it sounds."
           )}</p>
-          <p class="rule" aria-hidden="true"><span>✦</span></p>
           <div class="actions">
-            <button type="button" class="primary big" id="begin">${t("시작하기", "Begin")}</button>
+            <button type="button" class="primary big" id="begin">${t("시작하기", "Begin")} →</button>
             <button type="button" class="secondary big" id="soundcheck">${t("소리 확인", "Sound check")}</button>
           </div>`,
         foot: `
@@ -392,9 +400,8 @@ function homeView() {
           <span>${t("약 4분", "≈ 4 MIN")}</span>
           <a href="#gallery">${t("관객의 악보", "VIEW SCORES")} ${ICON.grid}</a>`
       })}
-
-      <p class="scatter low" aria-hidden="true">${bottom.map(w => `<span>${w}</span>`).join("")}</p>
     </div>
+    ${ticker("drought")}
   `;
 }
 
@@ -535,9 +542,9 @@ function flowView() {
 /* ── 파형: 크기(높이) × 밝기(색) × 날짜 ── */
 
 function brightColor(v) {
-  // 어두움(회녹) → 밝음(앰버)
-  const a = [92, 112, 78];
-  const b = [214, 242, 106];
+  // 어두움(검정) → 밝음(토마토 레드)
+  const a = [17, 17, 17];
+  const b = [255, 74, 28];
   return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * v)).join(",")})`;
 }
 

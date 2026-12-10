@@ -1,11 +1,11 @@
 /*
- * Plantune — 무대: 모든 화면 뒤에서 살아 움직이는 층
+ * Plantune — 무대 (Dutch Design Week 방향)
  *
- * 1. Backdrop  깊은 숲색 위로 번지는 연두·노랑 빛, 빛샘, 필름 입자 (사진 같은 흐림)
- * 2. Stage     실제 데이터로 그린 거대한 점묘 토마토 + 데이터 오버레이(원·선·숫자·+표시)
- *              화면에 따라 자리를 옮기고, 식물을 바꾸면 점들이 새 모양으로 흩어졌다 모입니다.
- *              재생 중에는 그날의 잎이 연두색으로 빛납니다.
- * 3. Blooms    천천히 도는 형광 연두 물결 외곽선
+ * - 배경은 납작한 색 면 하나. 재생 중에는 식물의 시기에 따라 통째로 바뀝니다
+ *   (처음 흰색 → 힘든 시기 토마토 레드 → 회복기 연두). 색은 style.css의 [data-phase]가 정합니다.
+ * - 실제 데이터로 그린 토마토를 검정 픽셀(격자 점)로 그립니다.
+ *   식물을 고르면 픽셀이 흩어졌다 새 모양으로 모이고, 재생 중에는 그날의 잎이 강조색으로 바뀝니다.
+ * - 잎 마디마다 원·선·측정값을 얹은 데이터 오버레이.
  *
  * 움직임 줄이기 설정을 켠 사람에게는 멈춘 화면을 보여 줍니다.
  */
@@ -14,108 +14,7 @@ window.Visuals = (() => {
   "use strict";
 
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const LIME = "214, 242, 106";
-  const CREAM = "246, 239, 214";
-
   const t0 = performance.now();
-
-
-  /* ── 1. 배경 빛 ───────────────────────── */
-
-  const MOODS = {
-    calm:     { base: [20, 34, 22], c: [[78, 118, 48], [176, 196, 84], [232, 206, 120], [46, 86, 52]] },
-    start:    { base: [20, 34, 22], c: [[78, 118, 48], [176, 196, 84], [232, 206, 120], [46, 86, 52]] },
-    stress:   { base: [26, 26, 18], c: [[96, 88, 44], [150, 126, 60], [212, 160, 90], [52, 50, 34]] },
-    recovery: { base: [18, 40, 24], c: [[70, 140, 64], [200, 226, 90], [246, 226, 128], [40, 96, 56]] }
-  };
-
-  let bg;
-  let bctx;
-  let grain;
-  let mood = JSON.parse(JSON.stringify(MOODS.calm));
-  let target = MOODS.calm;
-  let energy = 0;
-
-  const blobs = [
-    { x: 0.15, y: 0.25, r: 0.55, sx: 0.00011, sy: 0.00017, c: 0 },
-    { x: 0.85, y: 0.20, r: 0.42, sx: 0.00014, sy: 0.00009, c: 1 },
-    { x: 0.60, y: 0.80, r: 0.58, sx: 0.00008, sy: 0.00013, c: 2 },
-    { x: 0.05, y: 0.95, r: 0.48, sx: 0.00012, sy: 0.00011, c: 3 },
-    { x: 0.45, y: 0.45, r: 0.35, sx: 0.00010, sy: 0.00016, c: 1 }
-  ];
-
-  function makeGrain() {
-    const g = document.createElement("canvas");
-    g.width = g.height = 180;
-    const gctx = g.getContext("2d");
-    const img = gctx.createImageData(180, 180);
-    let seed = 7;
-    for (let i = 0; i < img.data.length; i += 4) {
-      seed = (seed * 16807) % 2147483647;
-      const v = seed % 255;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-      img.data[i + 3] = 30;
-    }
-    gctx.putImageData(img, 0, 0);
-    return g;
-  }
-
-  function drawBackdrop(t, frame) {
-    const w = bg.width;
-    const h = bg.height;
-    const lerp = (a, b) => a + (b - a) * 0.025;
-
-    mood.base = mood.base.map((v, i) => lerp(v, target.base[i]));
-    mood.c = mood.c.map((col, j) => col.map((v, i) => lerp(v, target.c[j][i])));
-    energy *= 0.95;
-
-    bctx.globalCompositeOperation = "source-over";
-    bctx.fillStyle = `rgb(${mood.base.map(Math.round)})`;
-    bctx.fillRect(0, 0, w, h);
-
-    bctx.globalCompositeOperation = "lighter";
-    for (const b of blobs) {
-      const x = (b.x + Math.sin(t * b.sx + b.c) * 0.18) * w;
-      const y = (b.y + Math.cos(t * b.sy + b.c * 2) * 0.15) * h;
-      const r = b.r * Math.max(w, h) * (1 + energy * 0.12);
-      const col = mood.c[b.c].map(Math.round).join(",");
-      const g = bctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(${col},0.75)`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      bctx.fillStyle = g;
-      bctx.fillRect(0, 0, w, h);
-    }
-
-    // 빛샘
-    bctx.globalCompositeOperation = "screen";
-    const lx = (0.82 + Math.sin(t * 0.00006) * 0.12) * w;
-    const ly = (0.62 + Math.cos(t * 0.00008) * 0.14) * h;
-    const leak = bctx.createRadialGradient(lx, ly, 0, lx, ly, w * 0.22);
-    leak.addColorStop(0, `rgba(255,252,232,${0.55 + energy * 0.35})`);
-    leak.addColorStop(0.35, "rgba(255,246,210,0.18)");
-    leak.addColorStop(1, "rgba(255,246,210,0)");
-    bctx.fillStyle = leak;
-    bctx.fillRect(0, 0, w, h);
-
-    // 가장자리 어둡게 (비네트)
-    bctx.globalCompositeOperation = "multiply";
-    const v = bctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
-    v.addColorStop(0, "rgba(255,255,255,1)");
-    v.addColorStop(1, "rgba(40,50,40,1)");
-    bctx.fillStyle = v;
-    bctx.fillRect(0, 0, w, h);
-
-    // 필름 입자
-    bctx.globalCompositeOperation = "overlay";
-    bctx.save();
-    bctx.translate(-((frame * 37) % 180), -((frame * 53) % 180));
-    bctx.fillStyle = bctx.createPattern(grain, "repeat");
-    bctx.fillRect(0, 0, w + 180, h + 180);
-    bctx.restore();
-  }
-
-
-  /* ── 2. 점묘 식물 + 데이터 오버레이 ─────── */
 
   const SHAPE_W = 500;
   const SHAPE_H = 660;
@@ -130,27 +29,36 @@ window.Visuals = (() => {
   let scene = "home";
   let layout = null;
   let layoutTarget = null;
-  let pluses = [];
+  let energy = 0;
+  let colors = { ink: "#111111", hi: "#ff4a1c" };
 
   // 화면마다 식물이 놓일 자리 (뷰포트 비율)
   const SCENES = {
-    home:    { cx: 0.5,  cy: 0.56, h: 1.02, alpha: 1,    over: 1 },
-    flow:    { cx: 0.83, cy: 0.56, h: 0.98, alpha: 0.85, over: 0.8 },
-    result:  { cx: 0.86, cy: 0.58, h: 0.92, alpha: 0.55, over: 0.55 },
-    page:    { cx: 0.86, cy: 0.58, h: 0.92, alpha: 0.55, over: 0.55 },
-    gallery: { cx: 0.88, cy: 0.62, h: 0.86, alpha: 0.45, over: 0.4 }
+    home:    { cx: 0.74, cy: 0.56, h: 1.0,  alpha: 1,    over: 1 },
+    flow:    { cx: 0.84, cy: 0.58, h: 0.96, alpha: 1,    over: 0.9 },
+    result:  { cx: 0.88, cy: 0.6,  h: 0.9,  alpha: 0.9,  over: 0.6 },
+    page:    { cx: 0.88, cy: 0.6,  h: 0.9,  alpha: 0.9,  over: 0.6 },
+    gallery: { cx: 0.9,  cy: 0.64, h: 0.84, alpha: 0.85, over: 0.4 }
   };
 
   function sceneFor(name) {
     const s = { ...(SCENES[name] || SCENES.home) };
-    if (innerWidth < 760) {
-      s.cx = 0.5;
-      s.cy = name === "home" ? 0.5 : 0.55;
-      s.h = name === "home" ? 0.82 : 0.9;
-      s.alpha = name === "home" ? 0.95 : 0.3;
-      s.over = name === "home" ? 0.8 : 0.25;
+    if (innerWidth < 900) {
+      s.cx = name === "home" ? 0.62 : 0.78;
+      s.cy = name === "home" ? 0.46 : 0.5;
+      s.h = name === "home" ? 0.62 : 0.8;
+      s.alpha = name === "home" ? 1 : 0.16;
+      s.over = name === "home" ? 0.7 : 0;
     }
     return s;
+  }
+
+  function readColors() {
+    const css = getComputedStyle(document.body);
+    colors = {
+      ink: css.getPropertyValue("--dot").trim() || "#111111",
+      hi: css.getPropertyValue("--hi").trim() || "#ff4a1c"
+    };
   }
 
   function plantShape(which) {
@@ -176,14 +84,13 @@ window.Visuals = (() => {
     g.strokeStyle = "#000";
     g.lineCap = "round";
 
-    // 줄기
     g.lineWidth = 9;
     g.beginPath();
     g.moveTo(244, SHAPE_H);
     for (const n of ns) g.quadraticCurveTo(n.x - 8, n.y + 50, n.x, n.y);
     g.stroke();
 
-    // 잎: 광합성이 낮은 날은 연하게 → 점이 성글게
+    // 잎: 광합성이 낮은 날은 연하게 → 픽셀이 성글게
     for (const n of ns) {
       g.save();
       g.translate(n.x, n.y);
@@ -209,7 +116,7 @@ window.Visuals = (() => {
     }
 
     const img = g.getImageData(0, 0, SHAPE_W, SHAPE_H).data;
-    const step = 5;
+    const step = 6;
     const out = [];
     let seed = 11;
     for (let y = 0; y < SHAPE_H; y += step) {
@@ -249,18 +156,12 @@ window.Visuals = (() => {
       const prev = old.length ? old[i % old.length] : null;
       return {
         ...d,
-        fx: prev ? prev.x + (rand() - 0.5) * 0.3 : d.x + (rand() - 0.5) * 1.6,
-        fy: prev ? prev.y + (rand() - 0.5) * 0.3 : d.y + (rand() - 0.5) * 1.6
+        fx: prev ? prev.x + (rand() - 0.5) * 0.4 : d.x + (rand() - 0.5) * 1.8,
+        fy: prev ? prev.y + (rand() - 0.5) * 0.4 : d.y + (rand() - 0.5) * 1.8
       };
     });
     nodes = shape.nodes;
     morphStart = performance.now();
-  }
-
-  function makePluses() {
-    let seed = 5;
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    pluses = Array.from({ length: 26 }, () => ({ x: rand() * 1.3 - 0.15, y: rand() * 1.1 - 0.05 }));
   }
 
   function rectFor(s) {
@@ -269,127 +170,81 @@ window.Visuals = (() => {
     return { x: innerWidth * s.cx - W / 2, y: innerHeight * s.cy - H / 2, w: W, h: H, alpha: s.alpha, over: s.over };
   }
 
-  function paintStage(now) {
+  function paint(now) {
     const dpr = Math.min(2, devicePixelRatio || 1);
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     sctx.clearRect(0, 0, innerWidth, innerHeight);
 
     const goal = rectFor(layoutTarget);
     if (!layout) layout = { ...goal };
-    const k = reduce ? 1 : 0.06;
+    const k = reduce ? 1 : 0.07;
     for (const key of Object.keys(goal)) layout[key] += (goal[key] - layout[key]) * k;
     const L = layout;
 
-    const m = reduce ? 1 : Math.min(1, (now - morphStart) / 2200);
-    const ease = 1 - Math.pow(1 - m, 3);
-    const size = Math.max(2.2, L.w / 120);
+    const m = reduce ? 1 : Math.min(1, (now - morphStart) / 1800);
+    const ease = 1 - Math.pow(1 - m, 4);
+    const cell = Math.max(3, Math.round(L.w / 84));
     const t = now - t0;
+    energy *= 0.94;
 
     // 데이터 오버레이
     if (L.over > 0.05 && nodes.length) {
       sctx.save();
       sctx.globalAlpha = L.over * ease;
-      sctx.strokeStyle = `rgba(${CREAM}, 0.5)`;
-      sctx.lineWidth = 0.8;
-      sctx.font = `${Math.max(11, Math.round(size * 3.2))}px "IBM Plex Mono", monospace`;
+      sctx.strokeStyle = colors.ink;
+      sctx.fillStyle = colors.ink;
+      sctx.lineWidth = 1;
+      sctx.font = `500 ${Math.max(11, Math.round(cell * 2.1))}px "IBM Plex Mono", monospace`;
 
       const pts = nodes.map(n => ({ x: L.x + n.x * L.w, y: L.y + n.y * L.h, n }));
 
-      sctx.beginPath();
-      pts.forEach((p, i) => {
-        pts.forEach((q, j) => {
-          if (j > i && j - i <= 2) {
-            sctx.moveTo(p.x, p.y);
-            sctx.lineTo(q.x, q.y);
-          }
-        });
-        const far = p.n.flip ? L.x + L.w * 1.2 : L.x - L.w * 0.25;
-        sctx.moveTo(p.x, p.y);
-        sctx.lineTo(far, p.y - L.h * 0.04);
-      });
-      sctx.stroke();
-
       pts.forEach(p => {
         const on = activeDay !== null && p.n.day === activeDay;
-        const r = (p.n.value / 9) * L.w * 0.16 + (on ? 8 : 0);
+        const r = (p.n.value / 9) * L.w * 0.15 + (on ? 6 + energy * 10 : 0);
         sctx.beginPath();
-        sctx.strokeStyle = on ? `rgba(${LIME}, 0.95)` : `rgba(${CREAM}, 0.42)`;
-        sctx.lineWidth = on ? 1.6 : 0.8;
+        sctx.lineWidth = on ? 3 : 1;
+        sctx.strokeStyle = on ? colors.hi : colors.ink;
         sctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         sctx.stroke();
+
+        // 가로 지시선 + 측정값
+        const end = p.n.flip ? p.x + r + L.w * 0.32 : p.x - r - L.w * 0.32;
         sctx.beginPath();
-        sctx.fillStyle = on ? `rgb(${LIME})` : `rgba(${CREAM}, 0.9)`;
-        sctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-        sctx.fill();
-        sctx.textAlign = p.n.flip ? "left" : "right";
+        sctx.lineWidth = 1;
+        sctx.strokeStyle = colors.ink;
+        sctx.moveTo(p.n.flip ? p.x + r : p.x - r, p.y);
+        sctx.lineTo(end, p.y);
+        sctx.stroke();
+        sctx.fillStyle = on ? colors.hi : colors.ink;
+        sctx.textAlign = p.n.flip ? "right" : "left";
         sctx.fillText(
-          `D${String(p.n.day).padStart(2, "0")} · ${p.n.value.toFixed(2)}`,
-          p.n.flip ? p.x + r + 8 : p.x - r - 8,
-          p.y + 4
+          `D${String(p.n.day).padStart(2, "0")}  ${p.n.value.toFixed(2)}`,
+          end + (p.n.flip ? -2 : 2),
+          p.y - 6
         );
       });
-
-      sctx.strokeStyle = `rgba(${CREAM}, 0.5)`;
-      sctx.lineWidth = 1;
-      sctx.beginPath();
-      for (const p of pluses) {
-        const x = L.x + p.x * L.w;
-        const y = L.y + p.y * L.h;
-        sctx.moveTo(x - 4, y);
-        sctx.lineTo(x + 4, y);
-        sctx.moveTo(x, y - 4);
-        sctx.lineTo(x, y + 4);
-      }
-      sctx.stroke();
       sctx.restore();
     }
 
-    // 점
+    // 픽셀
     sctx.globalAlpha = L.alpha;
     for (const d of dots) {
       const on = activeDay !== null && nodes[d.node] && nodes[d.node].day === activeDay;
-      const wob = reduce ? 0 : Math.sin(t * 0.0011 + d.ph) * 0.0016;
-      const x = L.x + (d.fx + (d.x - d.fx) * ease + wob) * L.w;
+      const x = L.x + (d.fx + (d.x - d.fx) * ease) * L.w;
       const y = L.y + (d.fy + (d.y - d.fy) * ease) * L.h;
-      const breathe = reduce ? 1 : 0.82 + Math.sin(t * 0.0018 + d.ph) * 0.18 + energy * 0.25;
-      const s = size * (0.45 + d.a * 0.55) * breathe * (on ? 1.25 : 1);
-      sctx.fillStyle = on ? `rgb(${LIME})` : `rgba(${CREAM}, ${0.55 + d.a * 0.45})`;
-      sctx.fillRect(x - s / 2, y - s / 2, s, s);
+      // 격자에 붙이기 (픽셀 느낌)
+      const gx = Math.round(x / cell) * cell;
+      const gy = Math.round(y / cell) * cell;
+      const pulse = reduce ? 1 : 0.86 + 0.14 * Math.sin(t * 0.002 + d.ph) + energy * 0.2;
+      const s = Math.max(1.5, cell * (0.42 + d.a * 0.5) * pulse * (on ? 1.15 : 1));
+      sctx.fillStyle = on ? colors.hi : colors.ink;
+      sctx.fillRect(gx - s / 2, gy - s / 2, s, s);
     }
     sctx.globalAlpha = 1;
   }
 
-
-  /* ── 3. 연두 물결 외곽선 ─────────────── */
-
-  function bloomPath(R, amp, petals, steps = 240) {
-    let d = "";
-    for (let i = 0; i <= steps; i++) {
-      const th = (i / steps) * Math.PI * 2;
-      const r = R + amp * Math.sin(petals * th);
-      d += (i ? "L" : "M") + (100 + r * Math.cos(th)).toFixed(1) + " " + (100 + r * Math.sin(th)).toFixed(1);
-    }
-    return d + "Z";
-  }
-
-  function makeBlooms() {
-    const layer = document.createElement("div");
-    layer.className = "blooms";
-    layer.setAttribute("aria-hidden", "true");
-    layer.innerHTML = [["b1", 8], ["b2", 7], ["b3", 9]].map(([cls, petals]) => `
-      <svg class="bloom ${cls}" viewBox="0 0 200 200"><path d="${bloomPath(70, 12, petals)}"/></svg>`).join("");
-    document.body.prepend(layer);
-  }
-
-
-  /* ── 루프와 공개 기능 ────────────────── */
-
-  let frame = 0;
-
   function resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
-    bg.width = Math.ceil(innerWidth * dpr * 0.3);
-    bg.height = Math.ceil(innerHeight * dpr * 0.3);
     stage.width = Math.ceil(innerWidth * dpr);
     stage.height = Math.ceil(innerHeight * dpr);
     stage.style.width = innerWidth + "px";
@@ -399,32 +254,25 @@ window.Visuals = (() => {
   }
 
   function loop(now) {
-    drawBackdrop(now - t0, frame++);
-    paintStage(now);
+    paint(now);
     if (!reduce) requestAnimationFrame(loop);
   }
 
   function init() {
-    bg = document.createElement("canvas");
-    bg.className = "backdrop";
-    bg.setAttribute("aria-hidden", "true");
     stage = document.createElement("canvas");
     stage.className = "stage";
     stage.setAttribute("aria-hidden", "true");
     document.body.prepend(stage);
-    document.body.prepend(bg);
-    makeBlooms();
-    bctx = bg.getContext("2d");
     sctx = stage.getContext("2d");
-    grain = makeGrain();
-    makePluses();
+    document.body.dataset.phase = "calm";
+    readColors();
     setGroup("drought");
     resize();
     addEventListener("resize", () => {
       resize();
-      if (reduce) loop(performance.now());
+      if (reduce) paint(performance.now());
     });
-    if (reduce) loop(performance.now());
+    if (reduce) paint(performance.now());
     else requestAnimationFrame(loop);
   }
 
@@ -432,16 +280,19 @@ window.Visuals = (() => {
     scene = name;
     layoutTarget = sceneFor(name);
     document.body.dataset.scene = name;
-    if (reduce && bg) loop(performance.now());
+    if (reduce && stage) paint(performance.now());
   }
 
+  // 시기에 따라 화면 전체 색 바꾸기
   function setMood(name) {
-    target = MOODS[name] || MOODS.calm;
+    document.body.dataset.phase = name === "start" ? "calm" : name;
     if (name === "calm") activeDay = null;
-    if (reduce && bg) loop(performance.now());
+    // CSS 색 전환(0.6초)이 끝난 뒤 픽셀 색도 맞춥니다
+    readColors();
+    setTimeout(readColors, 650);
+    if (reduce && stage) paint(performance.now());
   }
 
-  // 재생 중 현재 날짜: 가장 가까운 측정일의 잎을 빛냅니다
   function setDay(day) {
     if (day === null) {
       activeDay = null;
