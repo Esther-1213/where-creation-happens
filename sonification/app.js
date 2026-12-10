@@ -68,8 +68,29 @@ let soundCheckTimer = null;
 let soundChecking = false;
 let toastTimer = null;
 
-let audioMode = "tone";
-let activeAudio = "tone";
+// 피아노 음원 종류: "sampled" | "synth" | null(아직 모름)
+function pianoLabel() {
+  const kind = ScoreEngine.pianoKind();
+
+  if (kind === "sampled") {
+    return t(
+      "Salamander 그랜드피아노 샘플 · 합성 현악·첼로·유리 배음",
+      "Salamander grand piano samples · synthesized strings, cello and glass"
+    );
+  }
+
+  if (kind === "synth") {
+    return t(
+      "내장 합성 피아노 · 합성 현악·첼로·유리 배음 (외부 연결 없음)",
+      "Built-in synthesized piano · synthesized strings, cello and glass (offline)"
+    );
+  }
+
+  return t(
+    "그랜드피아노 샘플을 우선 사용하고, 불가하면 내장 합성 피아노로 연주합니다.",
+    "Grand piano samples are preferred; the built-in synthesized piano is used otherwise."
+  );
+}
 
 const t = (korean, english) =>
   lang === "ko" ? korean : english;
@@ -270,104 +291,124 @@ function choice(label, description, index, selected, attributes) {
 }
 
 
-/* ── 첫 화면의 개념 그래픽 ────────────── */
+/* ── 첫 화면: 압착 표본 ────────────────
+   가뭄군의 다섯 측정일을 줄기의 다섯 마디로 놓고,
+   잎의 크기와 색을 그날의 순광합성률로 그립니다. */
+
+function leaf(scale, color, flip) {
+  // 토마토 겹잎: 잎자루 + 작은잎 세 쌍 + 끝 작은잎
+  const leaflet = (x, y, size, angle) => `
+    <path
+      transform="translate(${x} ${y}) rotate(${angle}) scale(${size})"
+      d="M0 0C9 -9 30 -11 44 -2C49 1 49 3 44 5C30 13 9 10 0 0Z"
+      fill="${color}"
+      stroke="#3c4f34"
+      stroke-width="${0.7 / size}"
+      stroke-opacity=".55"
+    />
+    <path
+      transform="translate(${x} ${y}) rotate(${angle}) scale(${size})"
+      d="M0 0Q22 1 44 1.5"
+      fill="none"
+      stroke="#3c4f34"
+      stroke-width="${0.5 / size}"
+      stroke-opacity=".5"
+    />
+  `;
+
+  return `
+    <g transform="scale(${flip ? -scale : scale} ${scale})">
+      <path d="M0 0C30 -6 70 -14 112 -26" fill="none"
+        stroke="#3c4f34" stroke-width="1.4" stroke-linecap="round"/>
+      ${leaflet(28, -5, 0.62, -62)}
+      ${leaflet(30, -6, 0.58, 38)}
+      ${leaflet(58, -12, 0.8, -58)}
+      ${leaflet(60, -12, 0.74, 42)}
+      ${leaflet(86, -19, 0.9, -52)}
+      ${leaflet(88, -19, 0.84, 46)}
+      ${leaflet(110, -26, 1.05, -12)}
+    </g>
+  `;
+}
 
 function art() {
-  let lines = "";
-
-  for (let index = 0; index < 32; index++) {
-    const x = 90 + index * 8;
-
-    lines += `
-      <path
-        d="
-          M${x},335
-          C${x - 150},${175 + index * 2}
-           ${440 - index * 4},${90 + index * 3}
-           ${270 + index * 2},40
-        "
-      />
-    `;
-  }
-
   const points = PLANT_DATA.groups.drought;
+  const values = points.map(point => point.photo.mean);
+  const max = Math.max(...values);
 
-  const x = day => 65 + day / 14 * 370;
-  const y = value => 315 - value * 19;
+  // 낮은 광합성 → 마른 황토색, 높은 광합성 → 엽록소 초록
+  const mix = amount => {
+    const a = [184, 160, 98];
+    const b = [92, 128, 72];
+    return `rgb(${a.map((v, i) =>
+      Math.round(v + (b[i] - v) * amount)
+    ).join(",")})`;
+  };
 
-  const path = points.map((point, index) =>
-    `${index ? "L" : "M"}${x(point.day)},${y(point.photo.mean)}`
+  // 아래(d0)에서 위(d14)로 자라는 줄기
+  const nodes = points.map((point, index) => ({
+    point,
+    x: 250 + Math.sin(index * 1.3) * 16,
+    y: 560 - index * 104,
+    flip: index % 2 === 1,
+    scale: 0.55 + (point.photo.mean / max) * 0.75,
+    color: mix(point.photo.mean / max)
+  }));
+
+  const stem = "M246 612 " + nodes.map(node =>
+    `S${node.x - 6} ${node.y + 40} ${node.x} ${node.y}`
   ).join(" ");
 
   return `
-    <div class="hero-art">
-      <div class="sun"></div>
+    <figure class="specimen" aria-label="${t(
+      "가뭄군 토마토의 다섯 측정일을 잎으로 그린 압착 표본 그림",
+      "A pressed-specimen drawing: five measurement days of a drought-treated tomato as leaves"
+    )}">
+      <svg viewBox="0 0 500 640" aria-hidden="true">
+        <path d="${stem}" fill="none" stroke="#3c4f34"
+          stroke-width="2.6" stroke-linecap="round"/>
 
-      <div class="art-title">
-        <span>FIG. 01 / A LIVING SCORE</span>
-        <span>SOLANUM LYCOPERSICUM</span>
-      </div>
+        ${nodes.map(node => `
+          <g transform="translate(${node.x} ${node.y}) rotate(${node.flip ? 18 : -18})">
+            ${leaf(node.scale, node.color, node.flip)}
+          </g>
+        `).join("")}
 
-      <svg viewBox="0 0 500 380" aria-hidden="true">
-        <g
-          fill="none"
-          stroke="#314d35"
-          stroke-width=".8"
-          opacity=".6"
-        >
-          ${lines}
-        </g>
+        ${nodes.map(node => {
+          const side = node.flip ? 1 : -1;
+          const lx = node.x + side * 196;
+          return `
+            <g class="specimen-note">
+              <path d="M${node.x + side * 8} ${node.y + 6}L${lx - side * 6} ${node.y + 30}"
+                stroke="#66705f" stroke-width=".6" stroke-dasharray="2 3"/>
+              <text x="${lx}" y="${node.y + 36}"
+                text-anchor="${node.flip ? "start" : "end"}">
+                <tspan class="d">d${node.point.day}</tspan>
+                <tspan dx="6">${node.point.photo.mean.toFixed(2)}</tspan>
+              </text>
+            </g>
+          `;
+        }).join("")}
 
-        <path
-          d="${path}"
-          fill="none"
-          stroke="#865d70"
-          stroke-width="1.5"
-        />
-
-        <g fill="#d68da3">
-          ${points.map(point => `
-            <circle
-              cx="${x(point.day)}"
-              cy="${y(point.photo.mean)}"
-              r="8"
-            />
-          `).join("")}
-        </g>
-
-        <g fill="#354832" font-size="10">
-          ${points.map(point => `
-            <text x="${x(point.day) - 15}" y="360">
-              DAY ${String(point.day).padStart(2, "0")}
-            </text>
-          `).join("")}
-        </g>
+        <rect class="tape" x="214" y="596" width="66" height="22"
+          transform="rotate(-4 247 607)"/>
+        <rect class="tape" x="${nodes[2].x + 40}" y="${nodes[2].y - 30}"
+          width="54" height="18" transform="rotate(28 ${nodes[2].x + 67} ${nodes[2].y - 21})"/>
       </svg>
 
-      <div class="art-bottom">
-        <span>
-          ${t(
-            "다섯 번의 관찰.<br>하나의 정답 없는 악보.",
-            "Five observations.<br>An open-ended score."
-          )}
-
-          <br>
-
-          <span class="small">
-            ${t(
-              "가뭄군 광합성률과 개념 선화를 결합한 그래픽",
-              "Drought photosynthesis data with conceptual linework"
-            )}
-          </span>
-        </span>
-
-        <strong>
-          14<span style="font-size:12px"> DAYS</span>
-        </strong>
-      </div>
-
-      <div class="grain"></div>
-    </div>
+      <figcaption class="label">
+        <span class="label-no">No. 01</span>
+        <em>Solanum lycopersicum</em> L.
+        <dl>
+          <dt>${t("처리", "Treatment")}</dt>
+          <dd>${t("가뭄, 7일째 재급수", "Drought, rewatered on day 7")}</dd>
+          <dt>${t("관찰", "Observed")}</dt>
+          <dd>${t("14일 동안 다섯 번", "Five times over 14 days")}</dd>
+          <dt>${t("잎", "Leaves")}</dt>
+          <dd>${t("크기·색 = 그날의 순광합성률", "Size and colour = net photosynthesis that day")}</dd>
+        </dl>
+      </figcaption>
+    </figure>
   `;
 }
 
@@ -401,17 +442,17 @@ function chart() {
         y="20"
         width="275"
         height="200"
-        fill="#d3e5b4"
-        opacity=".5"
+        fill="#f6e3bd"
+        opacity=".55"
       />
 
-      <g stroke="#bdc5b6" stroke-width=".7">
+      <g stroke="#d3d8cc" stroke-width=".7">
         ${[0, 3, 6, 9].map(value => `
           <path d="M40 ${y(value)}H590"/>
         `).join("")}
       </g>
 
-      <g fill="#64745c" font-size="10">
+      <g fill="#66705f" font-size="10">
         ${[0, 3, 6, 9].map(value => `
           <text x="10" y="${y(value) + 4}">
             ${value}
@@ -432,7 +473,7 @@ function chart() {
       <path
         d="${path(control)}"
         fill="none"
-        stroke="#a48089"
+        stroke="#9aa392"
         stroke-width="2"
         stroke-dasharray="4 5"
       />
@@ -440,7 +481,7 @@ function chart() {
       <path
         d="${path(selected)}"
         fill="none"
-        stroke="#273f2c"
+        stroke="#2e6b45"
         stroke-width="2.5"
       />
 
@@ -449,13 +490,13 @@ function chart() {
           cx="${x(point.day)}"
           cy="${y(point.photo.mean)}"
           r="4"
-          fill="#273f2c"
+          fill="#2e6b45"
         />
 
         <text
           x="${x(point.day) - 12}"
           y="${y(point.photo.mean) - 13}"
-          fill="#273f2c"
+          fill="#2e6b45"
           font-size="11"
         >
           ${point.photo.mean.toFixed(2)}
@@ -598,9 +639,9 @@ function jarChoices(phase) {
       const rotation = stone * 39 % 90;
 
       const color = [
-        "#b4bdab",
-        "#84927c",
-        "#cbd0c0"
+        "#9fb08f",
+        "#6f8a5c",
+        "#c4cdb6"
       ][stone % 3];
 
       stones += `
@@ -625,7 +666,7 @@ function jarChoices(phase) {
           cy="212"
           rx="12"
           ry="8"
-          fill="#d1f583"
+          fill="#e39a1f"
         />
       `;
     }
@@ -654,18 +695,18 @@ function jarChoices(phase) {
               y2="0%"
             >
               <stop
-                stop-color="#ffffff"
-                stop-opacity=".12"
+                stop-color="#2e6b45"
+                stop-opacity=".07"
               />
               <stop
                 offset=".45"
-                stop-color="#ffffff"
+                stop-color="#2e6b45"
                 stop-opacity=".015"
               />
               <stop
                 offset="1"
-                stop-color="#ffffff"
-                stop-opacity=".09"
+                stop-color="#2e6b45"
+                stop-opacity=".05"
               />
             </linearGradient>
           </defs>
@@ -673,7 +714,7 @@ function jarChoices(phase) {
           <path
             d="M55 61L55 221Q55 245 125 245Q195 245 195 221V61"
             fill="url(#${gradientID})"
-            stroke="#aab5a0"
+            stroke="#8d9984"
             stroke-width="1.2"
           />
 
@@ -683,15 +724,15 @@ function jarChoices(phase) {
             rx="70"
             ry="15"
             fill="none"
-            stroke="#aab5a0"
+            stroke="#8d9984"
             stroke-width="1.2"
           />
 
           <path
             d="M65 78V207"
-            stroke="#dae4cf"
-            stroke-width="2"
-            opacity=".35"
+            stroke="#ffffff"
+            stroke-width="3"
+            opacity=".9"
           />
 
           ${stones}
@@ -702,7 +743,7 @@ function jarChoices(phase) {
             rx="65"
             ry="12"
             fill="none"
-            stroke="#aab5a0"
+            stroke="#8d9984"
             opacity=".3"
           />
 
@@ -710,8 +751,8 @@ function jarChoices(phase) {
             x="125"
             y="149"
             text-anchor="middle"
-            fill="${selected === index ? "#d1f583" : "#a7aea2"}"
-            font-family="serif"
+            fill="${selected === index ? "#2e6b45" : "#8d9984"}"
+            font-family="EditorialSerif, serif"
             font-size="36"
           >
             ${count + (pending ? 1 : 0)}
@@ -760,8 +801,8 @@ function poll() {
       )}: ${rows.length}
 
       · ${t(
-        "연두: 체험 전 / 로즈: 체험 후 · 서버 전체 집계가 아닙니다.",
-        "Lime: before / rose: after · not a global tally."
+        "초록: 체험 전 / 주황: 체험 후 · 서버 전체 집계가 아닙니다.",
+        "Green: before / amber: after · not a global tally."
       )}
     </p>
 
@@ -832,35 +873,8 @@ function mapping(key, title, description, options) {
 function transport() {
   return `
     <div class="audio-source">
-      <label>
-        ${t("재생 엔진", "Audio engine")}
-
-        <select id="audioMode">
-          <option
-            value="tone"
-            ${audioMode === "tone" ? "selected" : ""}
-          >
-            Tone.js
-          </option>
-
-          <option
-            value="compat"
-            ${audioMode === "compat" ? "selected" : ""}
-          >
-            ${t(
-              "로컬 호환 · 외부 연결 없이",
-              "Local compatibility · no external connection"
-            )}
-          </option>
-        </select>
-      </label>
-
-      <span id="engineStatus">
-        ${t(
-          "Tone.js 불가 시 호환 재생을 알립니다.",
-          "Fallback playback is explicitly labeled."
-        )}
-      </span>
+      <span class="dot"></span>
+      <span id="engineStatus">${pianoLabel()}</span>
     </div>
 
     <div class="transport">
@@ -893,8 +907,8 @@ function transport() {
           id="volume"
           type="range"
           min="-30"
-          max="-3"
-          value="-9"
+          max="0"
+          value="-6"
           aria-label="${t("음량", "Volume")}"
         >
       </label>
@@ -944,8 +958,8 @@ function receipt() {
     <br>
 
     ${t(
-      "뿌리 건조중량 비율 → 베이스 음량 (작가 고정 매핑)",
-      "Root dry mass ratio → bass level (author-fixed mapping)"
+      "뿌리 건조중량 비율 → 첼로 음량 (작가 고정 매핑)",
+      "Root dry mass ratio → cello level (author-fixed mapping)"
     )}
   `;
 }
@@ -958,12 +972,12 @@ function homePage() {
     <div class="hero">
       <section>
         <p class="eyebrow">
-          AN EXPERIMENT IN AUTHORSHIP / 2026
+          ${t("작가성에 관한 실험, 2026", "An experiment in authorship, 2026")}
         </p>
 
         <h1>
           Where does<br>
-          <em>creation</em><br>
+          creation<br>
           happen?
         </h1>
 
@@ -1430,8 +1444,8 @@ function composePage() {
 
     <p class="note">
       ${t(
-        "고정: 76 BPM / 4분의 4박자 / C major·D Dorian 공통 음집합 / Dm7–G7–Cmaj7–Fmaj7 / 12마디. 회복을 장조 전환으로 강제하지 않습니다.",
-        "Fixed: 76 BPM / 4⁄4 / shared C major–D Dorian pitch set / Dm7–G7–Cmaj7–Fmaj7 / 12 bars. Recovery does not force a major-key change."
+        "고정: 72 BPM / 4분의 4박자 / D 에올리안(F장조 공통 음집합) / 15마디 = 15일 / 피아노·현악·첼로·유리 배음. 회복을 장조 전환으로 강제하지 않고 열린 화음으로 끝납니다.",
+        "Fixed: 72 BPM / 4⁄4 / D Aeolian (shared F-major pitch set) / 15 bars = 15 days / piano, strings, cello, glass. Recovery is not forced into a major key; the piece ends on an open chord."
       )}
     </p>
 
@@ -1447,6 +1461,68 @@ function composePage() {
         )} →
       </button>
     </div>
+  `;
+}
+
+
+/* ── 결과 화면: 실제 악보를 그린 피아노 롤 ── */
+
+function scoreRoll() {
+  const score = ScoreEngine.build(config);
+  const W = 800;
+  const H = 210;
+  const total = score.duration + 3;
+  const x = time => 10 + (time / total) * (W - 20);
+  const y = midi => 180 - (midi - 33) / (96 - 33) * 165;
+
+  const marks = score.notes.map(note => {
+    if (note.voice === "strings") {
+      return note.midis.map(midi => `
+        <rect class="r-strings" x="${x(note.time)}" y="${y(midi) - 1.5}"
+          width="${x(note.time + note.dur) - x(note.time)}" height="3"/>
+      `).join("");
+    }
+
+    if (note.voice === "cello") {
+      return `<rect class="r-cello" x="${x(note.time)}" y="${y(note.midi) - 1}"
+        width="${x(note.time + note.dur) - x(note.time) - 2}" height="2"/>`;
+    }
+
+    if (note.voice === "glass") {
+      return `<circle class="r-glass" cx="${x(note.time)}" cy="${y(note.midi)}" r="2.6"/>`;
+    }
+
+    return `<rect class="${note.lead ? "r-lead" : "r-piano"}"
+      x="${x(note.time)}" y="${y(note.midi) - 2}"
+      width="${Math.max(3, x(note.time + Math.min(note.dur, 1.6)) - x(note.time))}"
+      height="4" rx="2"/>`;
+  }).join("");
+
+  const days = Array.from({ length: ScoreEngine.BARS }, (_, day) => `
+    <line class="r-grid" x1="${x(day * ScoreEngine.BAR)}" x2="${x(day * ScoreEngine.BAR)}" y1="8" y2="184"/>
+    ${day % 7 === 0 || day === 14 ? `
+      <text x="${x(day * ScoreEngine.BAR) + 3}" y="200">d${day}</text>
+    ` : ""}
+  `).join("");
+
+  return `
+    <figure class="roll">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t(
+        "당신의 규칙으로 만들어진 악보: 가로는 시간, 세로는 음높이",
+        "The score your rules produce: time across, pitch up"
+      )}">
+        ${days}
+        ${marks}
+        <line id="playhead" class="r-head" x1="10" x2="10" y1="4" y2="188"/>
+      </svg>
+      <figcaption>
+        <span><i class="k-piano"></i>${t("피아노", "Piano")}</span>
+        <span><i class="k-lead"></i>${t("선율", "Melody")}</span>
+        <span><i class="k-strings"></i>${t("현악", "Strings")}</span>
+        <span><i class="k-cello"></i>${t("첼로", "Cello")}</span>
+        <span><i class="k-glass"></i>${t("유리 배음", "Glass")}</span>
+      </figcaption>
+    </figure>
   `;
 }
 
@@ -1482,14 +1558,7 @@ function resultPage() {
           )}
         </p>
 
-        <div class="bars" aria-hidden="true">
-          ${Array.from({ length: 48 }, (_, index) => `
-            <i style="
-              --h:${15 + Math.abs(Math.sin(index * 1.7)) * 85}%;
-              --d:${index * 0.035}s
-            "></i>
-          `).join("")}
-        </div>
+        ${scoreRoll()}
 
         ${transport()}
 
@@ -1554,16 +1623,13 @@ function resultPage() {
             ${t("작가가 고정한 것", "Author constraints")}
           </dt>
           <dd>
-            76 BPM · 4/4 · 12 bars<br>
-            Dm7 / G7 / Cmaj7 / Fmaj7
+            72 BPM · 4/4 · 15 bars · ${t("하루 = 한 마디", "one bar per day")}<br>
+            ${t("D 에올리안 · 열린 결말", "D Aeolian · open ending")}
           </dd>
 
           <dt>${t("소리의 재료", "Sound materials")}</dt>
           <dd id="soundLabel">
-            ${t(
-              "Tone.js: 온라인 그랜드피아노 샘플 우선. 로컬 호환: 합성 피아노·베이스·드럼. 실제 재생 엔진은 재생 후 표시됩니다.",
-              "Tone.js: online grand piano samples preferred. Local compatibility: synthesized piano, bass and drums. The active engine is shown after playback."
-            )}
+            ${pianoLabel()}
           </dd>
         </dl>
 
@@ -1700,10 +1766,6 @@ function stop() {
     ScoreEngine.stop();
   }
 
-  if (window.CompatAudio) {
-    CompatAudio.stop();
-  }
-
   playing = false;
 
   app.classList.remove("playing");
@@ -1746,13 +1808,9 @@ async function checkSound() {
   }
 
   try {
-    await CompatAudio.unlock();
+    ScoreEngine.unlock();
 
-    const preview = ScoreEngine.build(
-      defaultConfig()
-    );
-
-    await CompatAudio.play(preview);
+    await ScoreEngine.play(defaultConfig(), { limit: 10 });
 
     soundChecking = true;
 
@@ -1764,13 +1822,13 @@ async function checkSound() {
     }
 
     toast(t(
-      "8초 로컬 호환 음원 · 합성 피아노·베이스·드럼",
-      "8-second local compatibility preview · synthesized instruments"
+      "10초 미리듣기 · " + pianoLabel(),
+      "10-second preview · " + pianoLabel()
     ));
 
     soundCheckTimer = setTimeout(() => {
       stop();
-    }, 8000);
+    }, 10000);
   } catch (error) {
     stop();
 
@@ -1814,8 +1872,8 @@ async function start(defaults = false) {
   }
 
   try {
-    // 클릭 직후 호환 오디오 컨텍스트를 활성화합니다.
-    await CompatAudio.unlock();
+    // 클릭 직후 오디오 컨텍스트를 활성화합니다.
+    ScoreEngine.unlock();
 
     const selectedConfig = defaults
       ? {
@@ -1828,48 +1886,11 @@ async function start(defaults = false) {
         }
       : { ...config };
 
-    const score = ScoreEngine.build(selectedConfig);
-
-    activeAudio = audioMode;
-
-    if (audioMode === "tone") {
-      try {
-        await ScoreEngine.play(selectedConfig);
-      } catch (error) {
-        console.warn(
-          "Tone.js unavailable; using explicitly labeled compatibility audio.",
-          error
-        );
-
-        ScoreEngine.stop();
-
-        activeAudio = "compat";
-        audioMode = "compat";
-
-        if ($("#audioMode")) {
-          $("#audioMode").value = "compat";
-        }
-
-        await CompatAudio.play(score);
-
-        toast(t(
-          "Tone.js 연결 실패 · 로컬 호환 음원으로 재생합니다.",
-          "Tone.js unavailable · playing local compatibility audio."
-        ));
-      }
-    } else {
-      await CompatAudio.play(score);
-    }
-
-    const volume = Number(
-      $("#volume")?.value ?? -9
+    ScoreEngine.setVolume(
+      Number($("#volume")?.value ?? -6)
     );
 
-    if (activeAudio === "tone" && window.Tone) {
-      Tone.Destination.volume.value = volume;
-    } else {
-      CompatAudio.setVolume(volume);
-    }
+    await ScoreEngine.play(selectedConfig);
 
     playing = true;
     app.classList.add("playing");
@@ -1881,14 +1902,7 @@ async function start(defaults = false) {
 
     if ($("#engineStatus")) {
       $("#engineStatus").textContent =
-        (
-          activeAudio === "tone"
-            ? "TONE.JS"
-            : t(
-                "로컬 호환 · 합성 피아노",
-                "LOCAL COMPAT · SYNTH PIANO"
-              )
-        ) +
+        pianoLabel() +
         " / " +
         (
           defaults
@@ -1933,38 +1947,18 @@ function updateSoundLabel() {
 
   if (!element) return;
 
-  if (activeAudio === "compat") {
-    element.textContent = t(
-      "로컬 호환 엔진 / 합성 피아노·베이스·드럼. Tone.js 재생과 구분됩니다.",
-      "Local compatibility engine / synthesized piano, bass and drums. Distinct from Tone.js playback."
-    );
-  } else if (ScoreEngine.sampled()) {
-    element.textContent = t(
-      "Tone.js / Salamander 그랜드피아노 샘플 · 합성 저음·드럼",
-      "Tone.js / Salamander grand piano samples · synthesized bass and drums"
-    );
-  } else {
-    element.textContent = t(
-      "Tone.js / 로컬 합성 피아노 · 합성 저음·드럼",
-      "Tone.js / local synthesized piano, bass and drums"
-    );
-  }
+  element.textContent = pianoLabel();
 }
 
 function updateProgress() {
   if (!playing) return;
 
-  const seconds = activeAudio === "compat"
-    ? CompatAudio.elapsed()
-    : ScoreEngine.elapsed();
+  const seconds = ScoreEngine.elapsed();
 
-  // 마지막 마디 시작에 d14가 대응됩니다.
-  const lastBarStart =
-    ScoreEngine.DURATION * 11 / 12;
-
+  // 한 마디 = 하루. 마지막 마디 시작이 d14입니다.
   const day = Math.min(
     14,
-    seconds / lastBarStart * 14
+    seconds / ScoreEngine.BAR
   );
 
   if ($("#progress")) {
@@ -1975,6 +1969,13 @@ function updateProgress() {
       ) + "%";
   }
 
+  if ($("#playhead")) {
+    const total = ScoreEngine.DURATION + 3;
+    const px = 10 + Math.min(1, seconds / total) * 780;
+    $("#playhead").setAttribute("x1", px);
+    $("#playhead").setAttribute("x2", px);
+  }
+
   if ($("#time")) {
     $("#time").textContent =
       `${formatTime(seconds)} / ` +
@@ -1983,7 +1984,7 @@ function updateProgress() {
 
   if ($("#phase")) {
     const phase = day >= 7
-      ? t("회복処理", "Recovery")
+      ? t("회복", "Recovery")
       : day >= 2
         ? t("반응", "Response")
         : t("시작", "Start");
@@ -1992,7 +1993,7 @@ function updateProgress() {
       `DAY ${day.toFixed(1)} / ${phase}`;
   }
 
-  if (seconds > ScoreEngine.DURATION + 2) {
+  if (seconds > ScoreEngine.DURATION + 5) {
     stop();
   }
 }
@@ -2017,58 +2018,20 @@ async function downloadWav() {
   }
 
   try {
-    let blob;
-    let usedCompatibility = false;
+    const blob = await ScoreEngine.render(config);
 
-    if (
-      activeAudio === "compat" ||
-      audioMode === "compat"
-    ) {
-      blob = CompatAudio.wav(
-        ScoreEngine.build(config)
-      );
-
-      usedCompatibility = true;
-    } else {
-      try {
-        blob = await ScoreEngine.render(config);
-        activeAudio = "tone";
-      } catch (error) {
-        console.warn(
-          "Tone.js render unavailable; using compatibility renderer.",
-          error
-        );
-
-        blob = CompatAudio.wav(
-          ScoreEngine.build(config)
-        );
-
-        usedCompatibility = true;
-      }
-    }
-
-    if (usedCompatibility) {
-      activeAudio = "compat";
-      updateSoundLabel();
-    }
+    updateSoundLabel();
 
     saveFile(blob, "living-score.wav");
 
-    toast(
-      usedCompatibility
-        ? t(
-            "로컬 호환 음원으로 WAV를 저장했습니다.",
-            "WAV saved with local compatibility audio."
-          )
-        : t(
-            "Tone.js 음원으로 WAV를 저장했습니다.",
-            "WAV saved with Tone.js audio."
-          )
-    );
+    toast(t(
+      "WAV를 저장했습니다 · 44.1kHz 스테레오",
+      "WAV saved · 44.1 kHz stereo"
+    ));
   } catch (error) {
     toast(t(
-      "WAV를 만들지 못했습니다. 로컬 호환 모드로 다시 시도해주세요.",
-      "Could not render WAV. Try local compatibility mode."
+      "WAV를 만들지 못했습니다. 다시 시도해주세요.",
+      "Could not render WAV. Please try again."
     ));
 
     console.error(error);
@@ -2096,7 +2059,7 @@ function decisionRecord() {
       "interpretation"
     ],
 
-    audioEngine: activeAudio,
+    audioEngine: "web-audio/" + (ScoreEngine.pianoKind() || "pending"),
     title: stories()[interpret].title,
     interpretation: interpret,
 
@@ -2361,13 +2324,6 @@ function bind() {
     };
   }
 
-  if ($("#audioMode")) {
-    $("#audioMode").onchange = event => {
-      stop();
-      audioMode = event.target.value;
-    };
-  }
-
   onClick("#play", () => start());
 
   onClick("#compare", () => {
@@ -2379,13 +2335,9 @@ function bind() {
 
   if ($("#volume")) {
     $("#volume").oninput = event => {
-      const value = Number(event.target.value);
-
-      if (window.Tone) {
-        Tone.Destination.volume.value = value;
-      }
-
-      CompatAudio.setVolume(value);
+      ScoreEngine.setVolume(
+        Number(event.target.value)
+      );
     };
   }
 
@@ -2462,16 +2414,16 @@ function showRules() {
     [
       t("시간", "Time"),
       t(
-        "실험 14일을 12마디, 약 38초로 압축합니다. 마디별 날짜를 선형 보간합니다. d7 이후는 회복 처리 구간이며 중간 수치는 측정값이 아닙니다.",
-        "14 days become 12 bars, about 38 seconds. Day-level values are interpolated per bar. Recovery treatment begins at d7. Intermediate values are not observations."
+        "d0부터 d14까지 하루를 한 마디로, 15마디 약 50초에 담습니다. 측정일 사이의 날은 선형 보간하며, 그 값은 측정값이 아닙니다. d7 이후는 회복 처리 구간입니다.",
+        "Day 0 to day 14 become 15 bars — one bar per day, about 50 seconds. Days between measurements are linearly interpolated and are not observations. Recovery treatment begins at d7."
       )
     ],
 
     [
       t("화성·리듬", "Harmony / rhythm"),
       t(
-        "76 BPM · 4/4 · Dm7–G7–Cmaj7–Fmaj7. 피아노는 코드 구성음을 사용합니다. 일부 오프비트는 70ms 늦추며 베이스도 화음 안의 음으로 구성합니다.",
-        "76 BPM · 4/4 · Dm7–G7–Cmaj7–Fmaj7. Piano uses chord tones. Some offbeats are delayed by 70 ms. Bass also stays within the harmony."
+        "72 BPM · 4/4 · D 에올리안 위 15개 화음(Dm9–B♭maj7–F/A–Csus2 …–B♭maj9). 피아노 분산화음과 선율은 화음 구성음만 사용하고, 선율은 작가가 정한 프레이즈 곡선을 따라 순차 진행합니다. 타이밍과 세기의 미세한 흔들림은 고정된 시드에서 만들어 매번 같습니다. 드럼은 쓰지 않습니다.",
+        "72 BPM · 4/4 · 15 chords in D Aeolian (Dm9–B♭maj7–F/A–Csus2 … –B♭maj9). Piano arpeggios and melody use chord tones only; the melody moves stepwise along an author-defined phrase curve. Micro-timing and velocity variation come from a fixed seed, so every playback is identical. No drums."
       )
     ],
 
@@ -2486,8 +2438,8 @@ function showRules() {
     [
       t("색소", "Pigments"),
       t(
-        "W·X·Z 농도 열을 사용하고 선택한 세 색소의 합으로 나눕니다. 엽록소 a는 필터 배율, 엽록소 b는 피아노 음량, β카로틴은 배음층 음량에 연결합니다. 피아노 샘플 파형 자체를 교체하는 기능은 아닙니다.",
-        "Concentration columns W/X/Z are normalized by the sum of the three selected pigments. Chl a scales filtering, Chl b piano gain, and β-carotene harmonic-layer gain. This does not replace the piano sample waveform."
+        "W·X·Z 농도 열을 세 색소의 합으로 나눈 구성비를, 전체 데이터 범위에서 다시 0–1로 정규화합니다. 엽록소 a는 피아노·현악의 밝기 배율, 엽록소 b는 피아노 음량, β카로틴은 유리 배음층의 음량에 연결합니다.",
+        "Ratios of W/X/Z concentrations to their sum are re-normalized 0–1 across the whole dataset. Chl a scales piano and string brightness, Chl b piano level, and β-carotene the level of the glass harmonic layer."
       )
     ],
 
@@ -2502,8 +2454,8 @@ function showRules() {
     [
       t("오디오", "Audio"),
       t(
-        "Tone.js를 우선 시도합니다. 연결 실패 시 로컬 호환 엔진을 사용하고 화면에 표시합니다. 호환 엔진은 Tone.js 자체가 아니며 합성 피아노·저음·드럼을 사용합니다.",
-        "Tone.js is attempted first. If unavailable, a visibly labeled local compatibility engine is used. That renderer is not Tone.js and uses synthesized piano, bass and drums."
+        "외부 라이브러리 없이 Web Audio로 연주합니다. 피아노는 ./assets/piano/의 Salamander 샘플, 온라인 Salamander 샘플, 내장 합성 피아노 순으로 사용하며 실제 사용한 음원을 화면에 표시합니다. 현악·첼로·유리 배음은 합성음이고, 잔향은 고정 시드로 만든 홀 잔향입니다. 재생과 WAV 저장은 같은 규칙과 신호 흐름을 사용합니다.",
+        "Played with Web Audio, no external library. Piano uses Salamander samples from ./assets/piano/, then online Salamander samples, then a built-in synthesized piano; the source actually used is shown on screen. Strings, cello and glass are synthesized; the hall reverb is generated from a fixed seed. Playback and WAV export share the same rules and signal chain."
       )
     ],
 
@@ -2552,7 +2504,6 @@ function showRules() {
 
       <br>
 
-      Tone.js 14.8.49 — MIT.
       Salamander Grand Piano samples —
       Alexander Holm, CC BY 3.0.
 
@@ -2649,3 +2600,6 @@ function restoreReplayLink() {
 
 restoreReplayLink();
 render();
+
+// 첫 재생이 빨라지도록 피아노 음원을 미리 준비합니다.
+setTimeout(() => ScoreEngine.warm(), 600);
