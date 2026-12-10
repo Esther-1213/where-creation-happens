@@ -357,18 +357,6 @@ const ICON = {
   grid: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>`
 };
 
-// 데이터가 흘러가는 띠
-function ticker(group) {
-  const pts = PLANT_DATA.groups[group];
-  const line = pts.map(p =>
-    `<span>D${String(p.day).padStart(2, "0")}</span> ${t("일하는 힘", "LEAF WORK")} ${p.photo.mean.toFixed(2)} · ${t("숨구멍", "PORES")} ${p.cond.mean.toFixed(3)} · ${t("물", "WATER")} ${(p.water.mean * 100).toFixed(1)}%`
-  ).join(" <b>✱</b> ");
-  return `
-    <div class="ticker" aria-hidden="true">
-      <div class="ticker-track">${line} <b>✱</b> ${line} <b>✱</b></div>
-    </div>`;
-}
-
 function homeView() {
   return `
     <div class="hero">
@@ -405,7 +393,6 @@ function homeView() {
           <a href="#gallery">${t("관객의 악보", "VIEW SCORES")} ${ICON.grid}</a>`
       })}
     </div>
-    ${ticker("drought")}
   `;
 }
 
@@ -777,16 +764,100 @@ function drawScope() {
 
 /* ── 토마토의 14일 기록 (표) ─────────────── */
 
+/* 픽셀 그림: 10×10 비트맵 아이콘 */
+const BITMAPS = {
+  photo: [
+    "....##....", "...####...", "..######..", ".########.", "##########",
+    "##########", ".########.", "..######..", "...####...", "....##...."
+  ],
+  npq: [
+    "#...##...#", ".#..##..#.", "..######..", ".########.", "##########",
+    "##########", ".########.", "..######..", ".#..##..#.", "#...##...#"
+  ],
+  pigment: [
+    "......####", "....######", "...#######", "..########", ".#########",
+    ".########.", "#########.", "########..", "#.#####...", "#........."
+  ],
+  water: [
+    "....##....", "....##....", "...####...", "..######..", ".########.",
+    ".########.", "##########", "##########", ".########.", "..######.."
+  ],
+  root: [
+    "....##....", "....##....", "...####...", "..##..##..", ".#..##..#.",
+    "#..#..#..#", "..#.##.#..", ".#..##..#.", "#..#..#..#", "..#....#.."
+  ]
+};
+
+// 아이콘이 아래에서부터 차오른 만큼 = 처음(D00) 대비 비율
+function pixelIcon(kind, ratio) {
+  const P = 6;
+  const over = ratio > 1.02;
+  if (kind === "cond") {
+    // 숨구멍: 두 공변세포(초록) 사이의 구멍(검정)이 열린 만큼 넓어집니다
+    const open = Math.max(0, Math.min(1.5, ratio));
+    const w = Math.round(open * 3);
+    const cells = [];
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 10; x++) {
+        const dx = Math.abs(x - 4.5);
+        const dy = Math.abs(y - 4.5);
+        const inEye = (dx * dx) / 25 + (dy * dy) / 25 <= 1;
+        const inHole = dx <= w / 2 && dy <= 3.2 && w > 0;
+        if (inHole) cells.push(`<rect x="${x * P}" y="${y * P}" width="${P}" height="${P}" class="px-ink"/>`);
+        else if (inEye) cells.push(`<rect x="${x * P}" y="${y * P}" width="${P}" height="${P}" class="px-leaf"/>`);
+      }
+    }
+    return `<svg class="pix" viewBox="0 0 60 60" aria-hidden="true">${cells.join("")}</svg>`;
+  }
+  const map = BITMAPS[kind];
+  const filledFrom = 10 - Math.round(Math.max(0, Math.min(1, ratio)) * 10);
+  const cells = [];
+  map.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c !== "#") return;
+    const cls = y >= filledFrom ? (over && y < 3 ? "px-over" : "px-ink") : "px-empty";
+    cells.push(`<rect x="${x * P}" y="${y * P}" width="${P}" height="${P}" class="${cls}"/>`);
+  }));
+  return `<svg class="pix" viewBox="0 0 60 60" aria-hidden="true">${cells.join("")}</svg>`;
+}
+
+// 그날의 픽셀 토마토: 잎 크기 = 일하는 힘, 잎 색 = 엽록소, 잎 처짐 = 물
+function pixelPlant(point, d0) {
+  const P = 5;
+  const photo = Math.min(1.2, point.photo.mean / d0.photo.mean);
+  const chl = Math.min(1.2, point.pigments[0] / d0.pigments[0]);
+  const waterDrop = (d0.water.mean - point.water.mean) * 100;
+  const droop = waterDrop > 4.5 ? 2 : waterDrop > 2 ? 1 : 0;
+  const pale = Math.max(0, Math.min(1, 1 - chl));
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  const leaf = `rgb(${mix([34, 139, 58], [205, 196, 70], Math.min(1, pale * 1.6))})`;
+  const len = Math.max(1, Math.round(1 + photo * 4));
+  const cells = [];
+  const px = (x, y, fill) => cells.push(`<rect x="${x * P}" y="${y * P}" width="${P}" height="${P}" fill="${fill}"/>`);
+
+  for (let y = 3; y < 20; y++) px(8, y, "#1f5a2a");                    // 줄기
+  [[15, -1], [11, 1], [7, -1], [4, 1]].forEach(([y, dir], i) => {     // 잎 네 장
+    for (let k = 1; k <= len; k++) {
+      const yy = y - Math.round(k * 0.35) + (k > len - 2 ? droop : 0);
+      px(8 + dir * k, yy, leaf);
+      if (k < len) px(8 + dir * k, yy + 1, leaf);
+    }
+  });
+  // 열매 (토마토)
+  [[10, 17], [11, 17], [10, 18], [11, 18]].forEach(([x, y]) => px(x, y, "#ff4a1c"));
+  px(10, 16, "#1f5a2a");
+  return `<svg class="pplant" viewBox="0 0 85 100" aria-hidden="true">${cells.join("")}</svg>`;
+}
+
 function recordTable(group) {
   const pts = PLANT_DATA.groups[group];
+  const d0 = pts[0];
   const days = Array.from({ length: 15 }, (_, i) => i);
-  const all = Object.values(PLANT_DATA.groups).flat();
   const rows = [
     ["photo", p => p.photo.mean, v => v.toFixed(2)],
     ["cond", p => p.cond.mean, v => v.toFixed(3)],
     ["npq", p => p.npq.mean, v => v.toFixed(2)],
-    ["pigment", p => pigTotal(p), v => String(Math.round(v))],
-    ["water", p => p.water.mean, v => (v * 100).toFixed(1)],
+    ["pigment", p => p.pigments[0], v => String(Math.round(v))],
+    ["water", p => p.water.mean, v => (v * 100).toFixed(1) + "%"],
     ["root", p => p.root.mean, v => v.toFixed(3)]
   ];
 
@@ -799,19 +870,28 @@ function recordTable(group) {
     return `<td data-col="${d}" class="ev">${ev ? `<span>${esc(tx(ev))}</span>` : ""}</td>`;
   }).join("");
 
+  const plants = days.map(d => {
+    const p = pts.find(x => x.day === d);
+    return p
+      ? `<td data-col="${d}" class="plant-cell">${pixelPlant(p, d0)}</td>`
+      : `<td data-col="${d}" class="gap"><i></i></td>`;
+  }).join("");
+
   const body = rows.map(([key, get, fmtValue]) => {
-    const vals = all.map(get);
-    const min = Math.min(...vals);
-    const max = Math.max(...vals);
     const cells = days.map(d => {
       const p = pts.find(x => x.day === d);
       if (!p) return `<td data-col="${d}" class="gap"><i></i></td>`;
-      const n = (get(p) - min) / (max - min || 1);
-      return `<td data-col="${d}" class="val"><b style="height:${Math.round(8 + n * 46)}px"></b><span>${fmtValue(get(p))}</span></td>`;
+      const ratio = get(p) / get(d0);
+      const pc = Math.round(ratio * 100);
+      return `<td data-col="${d}" class="val">
+        ${pixelIcon(key, ratio)}
+        <strong class="${pc > 102 ? "up" : pc < 98 ? "down" : ""}">${pc}%</strong>
+        <small>${fmtValue(get(p))}</small>
+      </td>`;
     }).join("");
-    const label = key === "pigment" ? t("잎의 색소 총량", "Total leaf pigment") : tx(C.TERMS[key].plain);
+    const label = key === "pigment" ? t("햇빛을 받는 색소", "Light-catching pigment") : tx(C.TERMS[key].plain);
     const term = key === "pigment"
-      ? t("엽록소 a+b, β카로틴 · nmol/cm²", "Chl a+b, β-carotene · nmol/cm²")
+      ? t("엽록소 a · nmol/cm²", "Chlorophyll a · nmol/cm²")
       : `${tx(C.TERMS[key].term)} · ${C.TERMS[key].unit}`;
     return `<tr><th scope="row"><strong>${esc(label)}</strong><small>${esc(term)}</small></th>${cells}</tr>`;
   }).join("");
@@ -819,15 +899,26 @@ function recordTable(group) {
   return `
     <section class="record">
       <h3>${t(`${tx(C.GROUPS[group].short)} 토마토의 14일 기록`, `14-day record: ${tx(C.GROUPS[group].short)}`)}</h3>
-      <p class="hint">${t(
-        "숫자가 있는 날(D00·02·04·07·14)만 실제로 쟀어요. 막대 높이는 세 토마토 전체 범위 안에서의 크기예요. 음악을 재생하면 지금 날짜가 표시되고, 날짜를 누르면 그날 토마토에게 일어난 일을 볼 수 있어요.",
-        "Only days with numbers (D00, 02, 04, 07, 14) were measured. Bar height is relative to the range across all three tomatoes. During playback the current day is highlighted; tap a day to see what happened to the tomato."
-      )}</p>
+      <div class="record-key">
+        <p>${t(
+          "처음 잰 날(D00)을 100%로 놓았어요. <b>아이콘이 차오른 만큼</b>이 그날의 양이고, 100%를 넘으면 위쪽이 <span class=\"k-over\">주황</span>으로 표시돼요.",
+          "Day 0 is 100%. <b>How full the icon is</b> shows that day's amount; above 100% the top turns <span class=\"k-over\">orange</span>."
+        )}</p>
+        <p>${t(
+          "맨 위 픽셀 토마토는 그날의 모습이에요. 잎 크기 = 잎이 일하는 힘, 잎 색 = 엽록소(옅어질수록 노래짐), 잎 끝이 처짐 = 줄기와 잎의 물이 줄어듦.",
+          "The pixel tomato on top is that day's look: leaf size = leaf work, leaf colour = chlorophyll (paler = yellower), drooping tips = less water."
+        )}</p>
+        <p class="dim">${t(
+          "숫자가 있는 날(D00·02·04·07·14)만 실제로 쟀어요. 날짜를 누르면 그날 토마토에게 일어난 일을 볼 수 있어요.",
+          "Only days with numbers (D00, 02, 04, 07, 14) were measured. Tap a day to read what happened."
+        )}</p>
+      </div>
       <div class="record-scroll">
         <table>
           <thead>
             <tr><th scope="col" class="corner">${t("날짜", "Day")}</th>${head}</tr>
             <tr><th scope="row" class="corner">${t("일어난 일", "Event")}</th>${events}</tr>
+            <tr><th scope="row" class="corner">${t("토마토 모습", "The tomato")}</th>${plants}</tr>
           </thead>
           <tbody>${body}</tbody>
         </table>
