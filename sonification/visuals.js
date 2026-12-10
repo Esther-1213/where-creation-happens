@@ -39,7 +39,8 @@ window.Visuals = (() => {
     flow:    { cx: 0.84, cy: 0.58, h: 0.96, alpha: 1,    over: 0.9 },
     result:  { cx: 0.88, cy: 0.6,  h: 0.9,  alpha: 0.9,  over: 0.6 },
     page:    { cx: 0.88, cy: 0.6,  h: 0.9,  alpha: 0.9,  over: 0.6 },
-    gallery: { cx: 0.9,  cy: 0.64, h: 0.84, alpha: 0.85, over: 0.4 }
+    gallery: { cx: 0.9,  cy: 0.64, h: 0.84, alpha: 0.85, over: 0.4 },
+    mine:    { cx: 0.9,  cy: 0.64, h: 0.84, alpha: 0.85, over: 0.4 }
   };
 
   function sceneFor(name) {
