@@ -28,5 +28,10 @@
 `sonification/assets/piano/`에 Salamander 샘플(mp3, C2·Ds2·Fs2·A2 … C7)을 넣으면 오프라인에서도 녹음 피아노를 씁니다.
 없으면 온라인 Salamander → 내장 합성 피아노 순으로 사용합니다.
 
+## 서체
+고운바탕·IBM Plex Sans KR은 jsDelivr(fontsource)에서 불러옵니다. 인터넷 없는 전시장에서 쓰려면
+woff2 파일을 `sonification/assets/fonts/`에 넣고 `style.css`의 `@font-face`로 바꾸면 됩니다.
+P052(EditorialSerif)는 레포 루트의 otf를 배포 때 자동으로 복사합니다.
+
 ## 라이선스
 고운바탕·IBM Plex Sans KR: SIL OFL 1.1 · P052: URW Base35 · qrcode-generator: MIT (Kazuhiko Arase) · Salamander Grand Piano: Alexander Holm, CC BY 3.0

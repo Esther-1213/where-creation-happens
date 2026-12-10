@@ -5,12 +5,11 @@
  */
 
 
-/* ── 서체 (로컬 파일) ─────────────────── */
+/* ── 서체 ───────────────────────────────
+ * 고운바탕·IBM Plex Sans KR: index.html에서 jsDelivr(fontsource)로 불러옵니다.
+ * P052(EditorialSerif): 레포 루트의 otf를 배포할 때 assets/로 복사합니다.
+ */
 
-@font-face { font-family: "Gowun Batang"; src: url("./assets/fonts/GowunBatang-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Gowun Batang"; src: url("./assets/fonts/GowunBatang-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Plex KR"; src: url("./assets/fonts/IBMPlexSansKR-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Plex KR"; src: url("./assets/fonts/IBMPlexSansKR-Medium.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 @font-face { font-family: "EditorialSerif"; src: url("./assets/EditorialSerif.otf") format("opentype"); font-display: swap; }
 @font-face { font-family: "EditorialSerif"; src: url("./assets/EditorialItalic.otf") format("opentype"); font-style: italic; font-display: swap; }
 
@@ -34,7 +33,7 @@
 
   --serif: "EditorialSerif", "Gowun Batang", serif;
   --hangul-serif: "Gowun Batang", "EditorialSerif", serif;
-  --sans: "Plex KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
   --gutter: clamp(16px, 4vw, 56px);
   --measure: 40em;
