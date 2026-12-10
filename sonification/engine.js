@@ -575,36 +575,38 @@ window.ScoreEngine = (() => {
 
   /* ── 잔향 (결정적) ───────────────────── */
 
-  let irCache = null;
+  const irCache = {};
 
   function impulse(context) {
     const seconds = 3.8;
     const rt60 = 3.2;
-    const length = Math.floor(SR * seconds);
-    const buffer = context.createBuffer(2, length, SR);
+    // 잔향 버퍼는 반드시 재생 컨텍스트와 같은 샘플레이트여야 해요 (44.1k / 48k 기기 차이)
+    const rate = context.sampleRate || SR;
+    const length = Math.floor(rate * seconds);
+    const buffer = context.createBuffer(2, length, rate);
 
-    if (!irCache) {
-      irCache = [0, 1].map(ch => {
+    if (!irCache[rate]) {
+      irCache[rate] = [0, 1].map(ch => {
         const data = new Float32Array(length);
         const random = rng(9001 + ch * 77);
-        const predelay = Math.floor(SR * 0.022);
+        const predelay = Math.floor(rate * 0.022);
         let lp = 0;
         for (let i = predelay; i < length; i++) {
-          const t = (i - predelay) / SR;
+          const t = (i - predelay) / rate;
           const cutoff = 9000 * Math.exp(-t * 1.1) + 900;
-          const a = Math.exp((-2 * Math.PI * cutoff) / SR);
+          const a = Math.exp((-2 * Math.PI * cutoff) / rate);
           lp = (1 - a) * (random() * 2 - 1) + a * lp;
           data[i] = lp * Math.exp((-6.9 * t) / rt60) * Math.min(1, t / 0.012);
         }
         [0.011, 0.019, 0.027, 0.037, 0.049].forEach((tap, i) => {
-          data[Math.floor(SR * (tap + ch * 0.0031))] += (ch ? -1 : 1) * 0.45 * Math.pow(0.72, i);
+          data[Math.floor(rate * (tap + ch * 0.0031))] += (ch ? -1 : 1) * 0.45 * Math.pow(0.72, i);
         });
         return data;
       });
     }
 
-    buffer.getChannelData(0).set(irCache[0]);
-    buffer.getChannelData(1).set(irCache[1]);
+    buffer.getChannelData(0).set(irCache[rate][0]);
+    buffer.getChannelData(1).set(irCache[rate][1]);
     return buffer;
   }
 
@@ -1067,7 +1069,12 @@ window.ScoreEngine = (() => {
     if (!AudioContextClass) return Promise.reject(new Error("Web Audio unavailable"));
 
     if (!context) {
-      context = new AudioContextClass({ latencyHint: "playback" });
+      // 가능하면 렌더와 같은 44.1kHz로 열고, 안 되는 기기는 기본값으로
+      try {
+        context = new AudioContextClass({ latencyHint: "playback", sampleRate: SR });
+      } catch {
+        context = new AudioContextClass();
+      }
       output = context.createGain();
       output.gain.value = Math.pow(10, volumeDb / 20);
       // 실시간 파형을 그리기 위한 분석기
