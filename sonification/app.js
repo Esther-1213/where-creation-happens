@@ -81,6 +81,21 @@ function fmt(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+async function saveMusic(blob, filename) {
+  try {
+    const file = new File([blob], filename, { type: "audio/wav" });
+    const touch = matchMedia("(pointer: coarse)").matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "Plantune" });
+      return "shared";
+    }
+  } catch (error) {
+    if (error && error.name === "AbortError") return "cancelled";
+  }
+  saveFile(blob, filename);
+  return "saved";
+}
+
 function saveFile(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1194,7 +1209,7 @@ function scorePanel(config, { title, sub }) {
         <button type="button" class="secondary" id="compare" aria-pressed="${compareOn}">
           ${compareOn ? t("비교 끄기", "Hide comparison") : t("평소처럼 돌본 토마토와 비교하기", "Compare with the tomato cared for as usual")}
         </button>` : ""}
-      <button type="button" class="secondary" id="download" ${r && r.buffer ? "" : "disabled"}>${t("WAV 저장", "Save WAV")}</button>
+      <button type="button" class="secondary" id="download" ${r && r.buffer ? "" : "disabled"}>${t("음악 파일로 저장", "Save music file")}</button>
     </div>
     ${explain(config, r && r.analysis)}
     ${recordTable(E.normalize(config).group)}
@@ -1263,8 +1278,8 @@ function savedBlock() {
   return `
     <h3>${t("저장했어요", "Saved")}</h3>
     <p class="q-help">${t(
-      "휴대폰으로 QR을 찍으면 언제든 내 악보를 다시 들을 수 있어요.",
-      "Scan the QR with your phone to hear your score any time."
+      "휴대폰으로 QR을 찍으면 내 악보 페이지가 열려요. 거기서 음악을 파일로 저장하고, '내 악보함'에 담아 두면 언제든 다시 들을 수 있어요.",
+      "Scan the QR with your phone to open your score page. Save the music as a file there, and keep it in 'My scores' to hear it any time."
     )}</p>
     <div class="share">
       <div class="qr" id="qr" aria-label="QR">${qrSvg(s.link)}</div>
@@ -1285,10 +1300,10 @@ function savedBlock() {
 
 function qrSvg(text) {
   try {
-    const qr = qrcode(0, "M");
+    const qr = qrcode(0, "L");
     qr.addData(text);
     qr.make();
-    return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
   } catch {
     return `<p class="hint">${t("링크가 길어 QR을 만들 수 없어요. 링크를 복사해 주세요.", "Link too long for a QR. Please copy it.")}</p>`;
   }
@@ -1326,9 +1341,61 @@ function pageView() {
         ${receipt(c)}
         ${rec.before !== null && rec.before !== undefined ? `<p class="shift">${t("창작에서 중요한 것", "What matters in creating")}: ${esc(tx(C.VOTE[rec.before].label))}${rec.after !== null && rec.after !== undefined ? " → " + esc(tx(C.VOTE[rec.after].label)) : ""}</p>` : ""}
       </section>
+      <section class="card keep">
+        <h3>${t("내 악보함에 담기", "Keep it in My scores")}</h3>
+        <p class="q-help">${t(
+          "지금 보고 있는 기기에 이 악보를 담아 둬요. 이름이나 연락처는 받지 않고, 악보 링크만 이 기기에 저장돼요. 휴대폰에서 담아 두면 '내 악보함'에서 언제든 다시 열 수 있어요.",
+          "Keeps this score on the device you're using. No name or contact details are collected; only the score link is stored here. Keep it on your phone and reopen it any time from 'My scores'."
+        )}</p>
+        <div class="actions">
+          ${Store.inShelf(rec)
+            ? `<a class="secondary big as-btn" href="#mine">${t("담았어요 · 내 악보함 열기", "Kept · Open My scores")}</a>`
+            : `<button type="button" class="primary big" id="keepMine">${t("내 악보함에 담기", "Keep in My scores")}</button>`}
+          <button type="button" class="secondary big" id="download2" ${state.render[configKey(c)] && state.render[configKey(c)].buffer ? "" : "disabled"}>${t("음악 파일로 저장", "Save music file")}</button>
+        </div>
+      </section>
       <div class="actions">
         <a class="primary big as-btn" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
         <a class="secondary big as-btn" href="#gallery">${t("갤러리", "Gallery")}</a>
+      </div>`
+  });
+}
+
+
+/* ── 내 악보함 (이 기기에 담아 둔 악보) ── */
+
+function mineView() {
+  const list = Store.shelf();
+  const fmt = iso => (iso ? new Date(iso).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB") : "—");
+  return win({
+    cls: "gallery mine",
+    tabs: [`${ICON.archive} ${t("내 악보함", "My scores")}`],
+    active: 0,
+    meta: [`MY SCORES<br><b>${list.length}</b>`, `${t("저장 위치", "STORED")}<br><b>${t("이 기기", "THIS DEVICE")}</b>`],
+    body: `
+      <h2 class="q">${t("내 악보함", "My scores")}</h2>
+      <p class="q-help">${t(
+        "이 기기에 담아 둔 악보예요. 개인정보 없이 악보 링크만 보관하고, 같은 링크는 언제 열어도 같은 음악이 나와요.",
+        "Scores kept on this device. Only the score links are stored, no personal data, and the same link always plays the same music."
+      )}</p>
+      ${list.length ? `<ul class="shelf">
+        ${list.map(r => {
+          const c = E.normalize(r.config || {});
+          return `<li>
+            <a class="shelf-open" href="#${esc(r.key)}">
+              <span class="shelf-roll">${miniRoll(c)}</span>
+              <b>${esc(r.nickname || t("이름 없는 악보", "Untitled score"))}</b>
+              <span class="dim">${esc(tx(C.GROUPS[c.group].short))} · ${esc(fmt(r.createdAt))}</span>
+            </a>
+            <button type="button" class="secondary" data-unkeep="${esc(r.key)}">${t("빼기", "Remove")}</button>
+          </li>`;
+        }).join("")}
+      </ul>` : `<div class="card"><p>${t(
+        "아직 담아 둔 악보가 없어요. 전시장에서 받은 QR을 찍고 '내 악보함에 담기'를 누르거나, 직접 만들어 보세요.",
+        "Nothing kept yet. Scan the QR from the exhibition and tap 'Keep in My scores', or make your own."
+      )}</p></div>`}
+      <div class="actions">
+        <a class="primary big as-btn" href="#">${t("새로 만들기", "Make a new one")}</a>
       </div>`
   });
 }
@@ -1468,9 +1535,10 @@ function render() {
   $("#langBtn").textContent = lang === "ko" ? "EN" : "한국어";
   $("#rulesBtn").textContent = t("작곡 규칙", "Rules");
   $("#galleryLink").textContent = t("갤러리", "Gallery");
+  if ($("#mineLink")) $("#mineLink").textContent = t("내 악보함", "My scores");
   $("#footnote").textContent = t("생리적 사실에서, 당신의 해석으로.", "From physiological fact to your interpretation.");
 
-  const views = { home: homeView, flow: flowView, result: resultView, page: pageView, gallery: galleryView };
+  const views = { home: homeView, flow: flowView, result: resultView, page: pageView, gallery: galleryView, mine: mineView };
   app.dataset.view = state.view;
   app.innerHTML = views[state.view]();
   bind();
@@ -1508,8 +1576,9 @@ function refreshScore(config) {
   const ex = app.querySelector(".explain-result");
   if (wave) wave.outerHTML = waveform(config, compareOn);
   if (ex) ex.outerHTML = explain(config, state.render[configKey(config)]?.analysis);
-  const dl = $("#download");
-  if (dl && state.render[configKey(config)]?.buffer) dl.disabled = false;
+  if (state.render[configKey(config)]?.buffer) {
+    ["#download", "#download2"].forEach(sel => { const b = $(sel); if (b) b.disabled = false; });
+  }
 }
 
 function currentScoreConfig() {
@@ -1637,12 +1706,26 @@ function bind() {
     }
   });
 
-  onClick("#download", async () => {
+  onClick("#keepMine", () => {
+    if (!state.record) return;
+    Store.keep(state.record);
+    render();
+    toast(t("내 악보함에 담았어요.", "Kept in My scores."));
+  });
+
+  onClick("[data-unkeep]", event => {
+    Store.unkeep(event.currentTarget.dataset.unkeep);
+    render();
+  });
+
+  onClick("#download, #download2", async () => {
     const config = currentScoreConfig();
     const r = state.render[configKey(config)];
     if (!r || !r.buffer) return;
-    saveFile(E.wav(r.buffer), "plantune.wav");
-    toast(t("WAV를 저장했어요.", "WAV saved."));
+    const who = (state.view === "page" && state.record && state.record.nickname) || state.nickname || "";
+    const safe = who.replace(/[^0-9A-Za-z가-힣 _-]/g, "").trim().replace(/\s+/g, "-");
+    const result = await saveMusic(E.wav(r.buffer), "plantune" + (safe ? "-" + safe : "") + ".wav");
+    if (result !== "cancelled") toast(t("음악 파일을 저장했어요.", "Music file saved."));
   });
 
   onClick("#edit", () => {
@@ -1734,6 +1817,12 @@ async function route() {
     return;
   }
 
+  if (hash === "mine") {
+    state.view = "mine";
+    render();
+    return;
+  }
+
   if (hash.startsWith("p=") || hash.startsWith("s=")) {
     state.view = "page";
     state.record = null;
@@ -1743,6 +1832,7 @@ async function route() {
       state.record = hash.startsWith("s=")
         ? Store.decode(hash.slice(2))
         : (await Store.get(decodeURIComponent(hash.slice(2)))) || { missing: true };
+      if (!state.record.missing && hash.startsWith("p=")) state.record.id = state.record.id || decodeURIComponent(hash.slice(2));
     } catch {
       state.record = { missing: true };
     }
@@ -1751,7 +1841,7 @@ async function route() {
     return;
   }
 
-  if (["gallery", "page"].includes(state.view)) {
+  if (["gallery", "page", "mine"].includes(state.view)) {
     state.view = "home";
   }
   render();
