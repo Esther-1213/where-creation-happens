@@ -36,7 +36,8 @@ window.Store = (() => {
   // v2 짧은 코드: 음악을 다시 만드는 데 필요한 것만 담아 QR이 단순해져요.
   //   "2" + 선택(3자) + 전후응답(1자) + 언어(1자) + 만든 시각(분, 36진수) [+ "~" + 별명]
   // 같은 선택 → 같은 악보(결정적 작곡)라서 이 코드만으로 음악이 그대로 다시 나와요.
-  const KEYS = ["group", "tempo", "mode", "lead", "photo", "cond", "water", "pigment", "story"];
+  const KEYS2 = ["group", "tempo", "mode", "lead", "photo", "cond", "water", "pigment", "story"];
+  const KEYS = [...KEYS2, "harmony"];  // v3: 화음의 흐름 추가
   const opts = () => window.ScoreEngine.OPTIONS;
 
   function b64u(text) {
@@ -62,24 +63,28 @@ window.Store = (() => {
     const ba = vote(record.before) * 5 + vote(record.after);
     const minutes = Math.floor(new Date(record.createdAt || Date.now()).getTime() / 60000);
     const name = String(record.nickname || "").trim().slice(0, 12);
-    return "2" + n.toString(36).padStart(3, "0") + ba.toString(36) +
+    return "3" + n.toString(36).padStart(4, "0") + ba.toString(36) +
       (record.lang === "en" ? "e" : "k") + minutes.toString(36) +
       (name ? "~" + b64u(name) : "");
   }
 
   function decode(text) {
-    if (text[0] === "2") {
+    if (text[0] === "2" || text[0] === "3") {
+      const v3 = text[0] === "3";
+      const keys = v3 ? KEYS : KEYS2;
+      const w = v3 ? 4 : 3;                 // 선택 칸 글자 수
       const [head, nick] = text.split("~");
       const o = opts();
-      let n = parseInt(head.slice(1, 4), 36);
+      let n = parseInt(head.slice(1, 1 + w), 36);
       const config = {};
-      for (let i = KEYS.length - 1; i >= 0; i--) {
-        config[KEYS[i]] = o[KEYS[i]][n % 3] || o[KEYS[i]][0];
+      for (let i = keys.length - 1; i >= 0; i--) {
+        config[keys[i]] = o[keys[i]][n % 3] || o[keys[i]][0];
         n = Math.floor(n / 3);
       }
-      const ba = parseInt(head[4], 36);
+      if (!v3) config.harmony = "author";   // v2 링크는 그때처럼 작가의 진행으로
+      const ba = parseInt(head[1 + w], 36);
       const v = x => (x < 4 ? x : null);
-      const minutes = parseInt(head.slice(6), 36);
+      const minutes = parseInt(head.slice(3 + w), 36);
       return {
         id: null,
         code: text,
@@ -88,7 +93,7 @@ window.Store = (() => {
         before: v(Math.floor(ba / 5)),
         after: v(ba % 5),
         createdAt: Number.isFinite(minutes) ? new Date(minutes * 60000).toISOString() : null,
-        lang: head[5] === "e" ? "en" : "ko"
+        lang: head[2 + w] === "e" ? "en" : "ko"
       };
     }
     // 예전 긴 링크도 계속 열리게

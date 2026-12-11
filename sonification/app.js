@@ -128,6 +128,7 @@ function receiptRows(config) {
     [t("식물", "Plant"), tx(C.GROUPS[c.group].label)],
     [t("속도", "Pace"), optionLabel("tempo", c.tempo)],
     [t("화음의 빛깔", "Harmony"), optionLabel("mode", c.mode)],
+    [t("화음의 흐름", "Harmony moves by"), optionLabel("harmony", c.harmony)],
     [term("photo"), optionLabel("photo", c.photo)],
     [term("cond"), optionLabel("cond", c.cond)],
     [term("water"), optionLabel("water", c.water)],
@@ -152,6 +153,9 @@ function receipt(config) {
 function stopAudio() {
   clearInterval(timer);
   timer = null;
+  clearTimeout(state.switchTimer);
+  state.switching = false;
+  state.playing = null;
   E.stop();
   state.audio = null;
   Visuals.setMood("calm");
@@ -216,42 +220,126 @@ async function playFull(config) {
   stopAudio();
   E.unlock();
   state.audio = key;
+  state.playing = E.normalize(config);
   document.querySelectorAll(".play-main").forEach(el => (el.textContent = "■ " + t("멈추기", "Stop")));
 
   try {
-    // 실시간으로 수백 개의 소리를 만들면 노트북에 따라 지직거릴 수 있어서,
-    // 미리 완성해 둔 음원(오프라인 렌더)을 틀어요. 아직 없으면 잠깐 준비해요.
-    let cached = state.render[configKey(config)];
-    if (!(cached && cached.buffer)) {
-      document.querySelectorAll(".play-main").forEach(el => (el.textContent = t("준비 중…", "Preparing…")));
-      cached = await ensureRender(config);
-      if (state.audio !== key) return;
-      document.querySelectorAll(".play-main").forEach(el => (el.textContent = "■ " + t("멈추기", "Stop")));
+    // 준비된 음원이 있으면 바로, 없으면 실시간 합성으로 '바로' 시작하고
+    // 음원이 완성되는 순간 끊김 없이 넘겨받아요.
+    const cached = state.render[configKey(config)];
+    if (cached && cached.buffer) await E.playBuffer(cached.buffer);
+    else {
+      await E.play(config);
+      handOffWhenReady(config, key);
     }
-    await E.playBuffer(cached.buffer);
-
-    const { duration } = E.timing(config);
-    let lastDay = -1;
-    if (!scopeRaf) scopeRaf = requestAnimationFrame(drawScope);
-    timer = setInterval(() => {
-      const s = E.elapsed();
-      updatePlayhead(s, duration);
-      const day = Math.min(14, Math.floor(s / (duration / E.BARS)));
-      if (day !== lastDay) {
-        lastDay = day;
-        updateLive(config, day);
-        Visuals.setMood(E.phaseOf(day, E.normalize(config).group));
-        Visuals.setDay(day);
-        Visuals.pulse(0.6);
-      }
-      if (s > duration + 5 || !E.playing()) stopAudio();
-    }, 80);
+    startTicker();
   } catch (error) {
     if (String(error).includes("cancelled")) return;
     stopAudio();
     toast(t("소리를 재생하지 못했어요. 다시 눌러 주세요.", "Couldn't play. Please tap again."));
     console.error(error);
   }
+}
+
+function handOffWhenReady(config, key) {
+  ensureRender(config).then(r => {
+    if (state.audio === key && r && r.buffer) E.handoff(r.buffer);
+    refreshScore(config);
+  }).catch(() => {});
+}
+
+// 재생 중 화면 갱신 (지금 연주 중인 설정을 매번 읽어요: 실시간으로 바뀔 수 있으니까)
+function startTicker() {
+  clearInterval(timer);
+  let lastDay = -1;
+  let lastKey = "";
+  if (!scopeRaf) scopeRaf = requestAnimationFrame(drawScope);
+  timer = setInterval(() => {
+    const config = state.playing;
+    if (!config) return;
+    const { duration } = E.timing(config);
+    const s = E.elapsed();
+    updatePlayhead(s, duration);
+    const day = Math.min(14, Math.floor(s / (duration / E.BARS)));
+    const k = configKey(config);
+    if (day !== lastDay || k !== lastKey) {
+      lastDay = day;
+      lastKey = k;
+      updateLive(config, day);
+      Visuals.setMood(E.phaseOf(day, config.group));
+      Visuals.setDay(day);
+      Visuals.pulse(0.6);
+    }
+    if (s > duration + 5 || (!E.playing() && !state.switching)) stopAudio();
+  }, 80);
+}
+
+// 재생 중에 화성(빛깔·흐름)이나 해석을 바꾸면, 다음 마디부터 새 규칙으로 이어서 연주해요.
+function changeLive(key, value) {
+  if (state.view !== "result") return;
+  state.config = { ...state.config, [key]: value };
+  const next = E.normalize(state.config);
+  // 화면: 선택 칩, 영수증, 파형·해설·악보
+  document.querySelectorAll(`[data-live="${key}"]`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === value)));
+  const rc = app.querySelector(".receipt");
+  if (rc) rc.outerHTML = receipt(next);
+  const title = app.querySelector(".score-title");
+  if (title) title.textContent = storyTitle(next);
+  const metas = app.querySelectorAll(".win-meta span");
+  if (metas.length > 1) metas[metas.length - 1].innerHTML = `RULES<br><b>${esc(optionLabel("mode", next.mode))} · ${esc(optionLabel("lead", next.lead))}</b>`;
+  if ($("#staff")) $("#staff").dataset.title = storyTitle(next);
+  drawStaff(next);
+  ensureRender(next).then(() => refreshScore(next)).catch(() => {});
+  refreshScore(next);
+
+  if (!(state.audio && String(state.audio).startsWith("full:"))) { updateLive(next, 0); return; }
+
+  // 다음 마디 경계에서 갈아타기
+  const { duration } = E.timing(next);
+  const bar = duration / E.BARS;
+  const s = E.elapsed();
+  const nextBar = Math.min(E.BARS - 1, Math.ceil((s + 0.35) / bar));
+  const from = nextBar * bar;
+  const wait = Math.max(0, (from - s - 0.15) * 1000);
+  const myKey = "full:" + configKey(next);
+  state.audio = myKey;
+  state.switching = true;
+  clearTimeout(state.switchTimer);
+  toast(t(`D${String(nextBar).padStart(2, "0")}부터 바뀐 규칙으로 이어서 연주해요.`, `Switching from day ${nextBar}.`));
+  state.switchTimer = setTimeout(async () => {
+    if (state.audio !== myKey) return;
+    try {
+      const cached = state.render[configKey(next)];
+      if (cached && cached.buffer) await E.playBuffer(cached.buffer, { from: from + 0.05 });
+      else {
+        await E.play(next, { from });
+        handOffWhenReady(next, myKey);
+      }
+      state.playing = next;
+    } catch (error) {
+      if (!String(error).includes("cancelled")) console.error(error);
+    } finally {
+      state.switching = false;
+    }
+  }, wait);
+}
+
+function livePanelControls(config) {
+  const c = E.normalize(config);
+  const group = (key, title) => {
+    const step = STEPS.find(st => st.id === key);
+    return `<div class="lc-group" role="group" aria-label="${esc(title)}">
+      <span class="lc-title">${esc(title)}</span>
+      ${Object.keys(step.options).map(v => `<button type="button" class="lc-chip" data-live="${key}" data-value="${v}" aria-pressed="${c[key] === v}">${esc(tx(step.options[v].label))}</button>`).join("")}
+    </div>`;
+  };
+  return `
+    <section class="live-ctl" aria-label="${t("실시간으로 바꿔 보기", "Change it live")}">
+      <p class="lc-head"><b>${t("실시간으로 바꿔 보기", "Change it live")}</b> ${t("듣는 중에 눌러 보세요. 다음 마디부터 새 규칙으로 이어져요.", "Tap while listening; the next bar follows the new rule.")}</p>
+      ${group("harmony", t("화음의 흐름", "Harmony moves by"))}
+      ${group("mode", t("화음의 빛깔", "Harmony colour"))}
+      ${group("story", t("나의 해석", "My reading"))}
+    </section>`;
 }
 
 function updatePlayhead(seconds, duration) {
@@ -725,7 +813,7 @@ function liveRows(config, day) {
       }).join("")}
       <div class="map-global">
         <span><small>${t("속도", "Tempo")}</small>${score.bpm} BPM</span>
-        <span><small>${t("화음의 빛깔", "Harmony")}</small>${esc(optionLabel("mode", c.mode))} · ${esc(f.chord)}</span>
+        <span><small>${t("화음", "Harmony")} · ${c.harmony === "data" ? t("데이터가 고름", "picked by data") : t("작가의 진행", "author's")}</small>${esc(optionLabel("mode", c.mode))} · ${esc(f.chord)}${c.harmony === "data" ? ` <i class="tension t${Math.min(3, f.stress < 0.12 ? 0 : f.stress < 0.25 ? 1 : f.stress < 0.45 ? 2 : 3)}">${[t("안정", "stable"), t("열림", "open"), t("긴장", "tense"), t("큰 긴장", "very tense")][f.stress < 0.12 ? 0 : f.stress < 0.25 ? 1 : f.stress < 0.45 ? 2 : 3]}</i>` : ""}</span>
         <span><small>${t("주인공 악기", "Lead")}</small>${esc(optionLabel("lead", c.lead))}</span>
         <span class="g-story ph-${phase}"><small>${t("나의 해석", "Your reading")} · ${esc(optionLabel("story", c.story))}</small>${esc(storyFx)}</span>
       </div>
@@ -1304,7 +1392,7 @@ function explain(config, analysis) {
 
 let compareOn = false;
 
-function scorePanel(config, { title, sub }) {
+function scorePanel(config, { title, sub, live = false }) {
   const key = configKey(config);
   const r = state.render[key];
   const { duration } = E.timing(config);
@@ -1321,6 +1409,7 @@ function scorePanel(config, { title, sub }) {
         <input id="volume" type="range" min="-30" max="0" value="-6">
       </label>
     </div>
+    ${live ? livePanelControls(config) : ""}
     ${livePanel(config)}
     ${waveform(config, compareOn)}
     ${dataLanes(config)}
@@ -1391,7 +1480,8 @@ function resultView() {
     body: `
       ${scorePanel(c, {
         title: storyTitle(c),
-        sub: t("나의 악보", "My score")
+        sub: t("나의 악보", "My score"),
+        live: true
       })}
 
       <section class="card">
@@ -1708,9 +1798,10 @@ function showRules() {
       NONE,
       t("이 연결은 작가 고정", "This link is fixed by the author")],
     [t("속도", "Tempo"), NONE, t("60 / 72 / 86 BPM", "60 / 72 / 86 BPM"), NONE],
-    [t("화음 진행", "Chord progression"), NONE,
-      t("화음의 빛깔 3가지 중 하나", "One of three harmonic colours"),
-      t("빛깔마다 15개 화음을 작가가 씀", "15 chords per colour, written by the author")],
+    [t("화음 진행", "Chord progression"),
+      t("'데이터가'를 고르면: 스트레스 지수로 화음의 긴장도를 골라요 (0.12 미만 안정 · 0.25 미만 열림 · 0.45 미만 긴장 · 그 이상 큰 긴장, 회복기엔 풀리는 화음). 은유적 연결이에요.", "With 'data': the stress index picks chord tension (<0.12 stable · <0.25 open · <0.45 tense · above, very tense; recovery resolves). A metaphorical link."),
+      t("빛깔 3가지 · 흐름(데이터 / 작가), 듣는 중에도 바꿀 수 있어요", "Colour (3) · source (data / author), changeable while listening"),
+      t("빛깔마다 긴장도별 화음 팔레트와 15개 진행을 작가가 씀, 첫 화음과 열린 끝 화음", "Per colour: chord palettes by tension and a 15-chord progression, the first chord and the open ending")],
     [t("주인공 악기", "Lead voice"), NONE, t("피아노 / 현악기 / 유리", "Piano / strings / glass"), NONE],
     [t("세기의 큰 흐름", "Overall dynamics"),
       t("힘든 시기 · 회복기 구간: 스트레스 지수(광합성 감소, NPQ 증가, 숨구멍 닫힘 중 가장 큰 값)가 0.25를 넘는 날이 '힘든 시기', 그 뒤 다시 나아지는 날이 '회복기'", "Hard / recovery sections: days whose stress index (largest of photosynthesis drop, NPQ rise, pore closing) exceeds 0.25 are 'hard'; later improving days are 'recovery'"),
@@ -1875,6 +1966,12 @@ function bind() {
   });
 
   onClick("#playFull", () => playFull(currentScoreConfig()));
+
+  onClick("[data-live]", event => {
+    const b = event.currentTarget;
+    if (b.getAttribute("aria-pressed") === "true") return;
+    changeLive(b.dataset.live, b.dataset.value);
+  });
 
   onClick(".record [data-day]", event => {
     const day = Number(event.currentTarget.dataset.day);

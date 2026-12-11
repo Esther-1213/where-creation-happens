@@ -195,6 +195,21 @@ window.CONTENT = (() => {
       }
     },
     {
+      id: "harmony",
+      kind: "choice",
+      chapter: L("곡의 뼈대", "The frame"),
+      question: L("화음의 흐름은 누가 정할까요?", "Who should decide how the harmony moves?"),
+      help: L(
+        "토마토가 힘들수록(스트레스 지수가 높을수록) 긴장된 화음을, 다시 나아질 때는 풀리는 화음을 고를 수 있어요. 단, '긴장된 화음 = 힘듦'은 음악에서 배운 약속이라 데이터를 직접 듣는 것보다는 은유에 가까워요.",
+        "The harder the tomato's day (the higher its stress index), the tenser the chord; as it recovers, the chords resolve. Note that 'tense chord = hardship' is a learned musical convention, closer to a metaphor than hearing the data directly."
+      ),
+      preview: [5, 8],
+      options: {
+        data: { label: L("토마토의 데이터가", "The tomato's data"), detail: L("편한 날엔 안정된 화음, 힘든 날엔 sus·♭9 같은 긴장된 화음, 나아지는 날엔 풀리는 화음.", "Calm days get stable chords, hard days tense ones like sus and ♭9, recovering days resolve.") },
+        author: { label: L("작가가 쓴 진행으로", "The author's progression"), detail: L("데이터와 상관없이 작가가 미리 쓴 15개 화음을 따라가요.", "Follows 15 chords the author wrote, whatever the data does.") }
+      }
+    },
+    {
       id: "photo",
       kind: "choice",
       term: "photo",
