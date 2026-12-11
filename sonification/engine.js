@@ -25,7 +25,8 @@ window.ScoreEngine = (() => {
     cond: "filter",
     water: "sustain",
     pigment: "on",
-    story: "protect"
+    story: "protect",
+    harmony: "data"
   };
 
   const OPTIONS = {
@@ -37,7 +38,8 @@ window.ScoreEngine = (() => {
     cond: ["filter", "space", "distance"],
     water: ["sustain", "fixed"],
     pigment: ["on", "off"],
-    story: ["protect", "pause", "return"]
+    story: ["protect", "pause", "return"],
+    harmony: ["data", "author"]
   };
 
   const BPM = { slow: 60, walk: 72, flow: 86 };
@@ -81,6 +83,59 @@ window.ScoreEngine = (() => {
       c(5, [5, 9, 0, 4, 11], "Fmaj7♯11")
     ]
   };
+
+  // 데이터가 고르는 화성: 같은 음계 안의 화음을 '긴장도'로 나눠 둔 팔레트.
+  // 0 쉼(안정) · 1 열림 · 2 긴장 · 3 큰 긴장 · R 풀림(회복기) · END 열린 끝
+  // '긴장된 화음 = 힘듦'은 음악 문화에서 배운 약속(은유)이라는 점을 작곡 규칙에 밝혀 둬요.
+  const PALETTE = {
+    dusk: {
+      0: [c(2, [2, 5, 9, 0, 4], "Dm9"), c(5, [5, 9, 0, 4], "Fmaj7"), c(10, [10, 2, 5, 9], "B♭maj7")],
+      1: [c(0, [0, 2, 7, 9], "Csus2"), c(9, [5, 9, 0, 7], "F/A"), c(7, [7, 10, 2, 5, 9], "Gm9")],
+      2: [c(9, [9, 2, 4, 7], "A7sus4"), c(10, [10, 2, 5, 9, 4], "B♭maj7♯11"), c(4, [4, 7, 10, 2], "Em7♭5")],
+      3: [c(9, [9, 2, 4, 7, 10], "A7sus4♭9"), c(4, [4, 7, 10, 2, 5], "Em7♭5♭9"), c(10, [10, 2, 4, 9], "B♭maj7♯11/E")],
+      R: [c(7, [7, 10, 2, 5, 9], "Gm9"), c(9, [9, 2, 4, 7], "A7sus4"), c(2, [2, 5, 9, 0, 4], "Dm9"), c(5, [5, 9, 0, 4, 7], "Fmaj9")],
+      END: c(10, [10, 2, 5, 9, 0], "B♭maj9")
+    },
+    dawn: {
+      0: [c(2, [2, 5, 9, 0, 4], "Dm9"), c(5, [5, 9, 0, 4], "Fmaj7"), c(0, [0, 4, 7, 11], "Cmaj7")],
+      1: [c(7, [7, 11, 2, 4, 9], "G6/9"), c(9, [9, 0, 4, 7], "Am7"), c(4, [4, 7, 11, 2], "Em7")],
+      2: [c(7, [7, 0, 2, 5], "G7sus4"), c(11, [11, 2, 5, 9], "Bm7♭5"), c(4, [4, 7, 11, 2, 9], "Em11")],
+      3: [c(4, [4, 9, 11, 2, 5], "E7sus4♭9"), c(11, [11, 2, 5, 9, 0], "Bm7♭5♭9"), c(7, [7, 0, 2, 5, 9], "G9sus4")],
+      R: [c(9, [9, 0, 4, 7], "Am7"), c(7, [7, 11, 2, 4, 9], "G6/9"), c(2, [2, 5, 9, 0, 4], "Dm9"), c(5, [5, 9, 0, 4], "Fmaj7")],
+      END: c(2, [2, 5, 9, 11, 4], "Dm6/9")
+    },
+    clear: {
+      0: [c(5, [5, 9, 0, 4, 11], "Fmaj7♯11"), c(5, [5, 9, 0, 4, 7], "Fmaj9"), c(4, [0, 4, 7, 2], "C/E")],
+      1: [c(5, [7, 11, 2, 5], "G/F"), c(9, [9, 0, 4, 7], "Am7"), c(2, [2, 5, 9, 0], "Dm7")],
+      2: [c(4, [4, 7, 11, 2], "Em7"), c(7, [7, 11, 2, 4], "G6"), c(11, [11, 2, 5, 9], "Bm7♭5")],
+      3: [c(4, [4, 9, 11, 2, 5], "E7sus4♭9"), c(11, [11, 2, 5, 9, 0], "Bm7♭5♭9"), c(5, [7, 11, 2, 5, 9], "G9/F")],
+      R: [c(9, [9, 0, 4, 7], "Am7"), c(7, [7, 11, 2, 4], "G6"), c(5, [5, 9, 0, 4, 7], "Fmaj9"), c(0, [0, 4, 7, 11, 2], "Cmaj9")],
+      END: c(5, [5, 9, 0, 4, 11], "Fmaj7♯11")
+    }
+  };
+  const tensionLevel = s => (s < 0.12 ? 0 : s < 0.25 ? 1 : s < 0.45 ? 2 : 3);
+
+  function dataChords(config) {
+    const pal = PALETTE[config.mode];
+    const phases = phasesFor(config.group);
+    const firstRecovery = phases.indexOf("recovery");
+    const out = [];
+    for (let d = 0; d < BARS; d++) {
+      let chord;
+      if (d === 0) chord = pal[0][0];                              // 기준: 으뜸화음
+      else if (d === BARS - 1) chord = pal.END;                    // 회복을 '완결'로 단정하지 않는 열린 끝
+      else if (phases[d] === "recovery") {
+        chord = pal.R[(d - firstRecovery) % pal.R.length];
+      } else {
+        const list = pal[tensionLevel(stressIndex(config.group, d))];
+        let i = (d * 2 + 1) % list.length;
+        if (out[d - 1] && list[i].name === out[d - 1].name) i = (i + 1) % list.length;
+        chord = list[i];
+      }
+      out.push(chord);
+    }
+    return out;
+  }
 
   // 선율이 머무는 높이의 곡선(반음). 이야기 선택에 따라 회복기의 길이 달라집니다.
   const PHRASE = {
@@ -266,7 +321,7 @@ window.ScoreEngine = (() => {
   function build(input) {
     const config = normalize(input);
     const { beat: BEAT, bar: BAR, duration, bpm } = timing(config);
-    const chords = PROGRESSIONS[config.mode];
+    const chords = config.harmony === "author" ? PROGRESSIONS[config.mode] : dataChords(config);
     const phrase = PHRASE[config.story];
 
     const notes = [];
@@ -1226,6 +1281,35 @@ window.ScoreEngine = (() => {
     live = { source, fade, node: { sources: [source] } };
   }
 
+  // 실시간으로 먼저 시작한 연주를, 준비된 음원으로 끊김 없이 바꿔 이어요.
+  // (오프라인 렌더는 0.05초 앞에 여유를 두고 시작해요)
+  function handoff(buffer) {
+    if (!live || live.source || !context) return false;
+    const old = live;
+    const when = Math.max(context.currentTime + 0.12, startAt);
+    const scoreTime = when - startAt + startFrom;
+    const pos = scoreTime + 0.05;
+    if (scoreTime < 0 || pos > buffer.duration - 1) return false;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const fade = context.createGain();
+    fade.gain.setValueAtTime(0, when);
+    fade.gain.linearRampToValueAtTime(1, when + 0.3);
+    source.connect(fade);
+    fade.connect(output);
+    source.start(when, pos);
+    old.fade.gain.cancelScheduledValues(when);
+    old.fade.gain.setValueAtTime(1, when);
+    old.fade.gain.linearRampToValueAtTime(0, when + 0.3);
+    setTimeout(() => {
+      for (const src of old.node.sources) { try { src.stop(); } catch { /* done */ } }
+      old.fade.disconnect();
+    }, 600);
+    source.onended = () => { if (live && live.source === source) live = null; };
+    live = { source, fade, node: { sources: [source] } };
+    return true;
+  }
+
   function stop() {
     token++;
     if (!live) return;
@@ -1293,6 +1377,8 @@ window.ScoreEngine = (() => {
     build,
     play,
     playBuffer,
+    handoff,
+    dataChords,
     stop,
     render,
     renderBuffer,

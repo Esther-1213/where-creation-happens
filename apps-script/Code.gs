@@ -13,7 +13,7 @@
 const SHEET_NAME = 'responses';
 const HEADERS = [
   'id', 'createdAt', 'nickname', 'lang', 'before', 'after',
-  'story', 'group', 'tempo', 'mode', 'lead', 'photo', 'cond', 'water', 'pigment',
+  'story', 'group', 'tempo', 'mode', 'lead', 'photo', 'cond', 'water', 'pigment', 'harmony',
   'config', 'hidden'
 ];
 
@@ -26,7 +26,8 @@ const ALLOWED = {
   cond: ['filter', 'space', 'distance'],
   water: ['sustain', 'fixed'],
   pigment: ['on', 'off'],
-  story: ['protect', 'pause', 'return']
+  story: ['protect', 'pause', 'return'],
+  harmony: ['data', 'author']
 };
 
 function sheet_() {
@@ -86,7 +87,7 @@ function doPost(e) {
       vote_(r.before),
       vote_(r.after),
       c.story || '', c.group || '', c.tempo || '', c.mode || '', c.lead || '',
-      c.photo || '', c.cond || '', c.water || '', c.pigment || '',
+      c.photo || '', c.cond || '', c.water || '', c.pigment || '', c.harmony || '',
       JSON.stringify(c),
       ''
     ]);

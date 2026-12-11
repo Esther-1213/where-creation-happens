@@ -970,3 +970,23 @@ input, select, textarea { font-size: max(16px, 1em); }
   #printSheet footer { margin-top: 4px; border-top: 1px solid #111; padding-top: 3px; font-size: 8pt; }
   @page { size: A4 landscape; margin: 10mm; }
 }
+
+/* ── 실시간으로 바꿔 보기 ── */
+.live-ctl { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border: var(--line); background: var(--white); }
+.lc-head { margin: 0; font-size: 14px; }
+.lc-head b { margin-right: 6px; padding: 1px 8px; background: var(--lime); border: 2px solid var(--ink); }
+.lc-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lc-title { min-width: 92px; font-family: var(--mono); font-size: 12px; }
+.lc-chip { padding: 6px 12px; border: 2px solid var(--ink); background: var(--white); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.lc-chip:hover { background: var(--lime); }
+.lc-chip[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.lc-chip:focus-visible { outline: 3px solid var(--tomato); outline-offset: 2px; }
+.map-global .tension { margin-left: 4px; padding: 0 5px; font-style: normal; font-family: var(--mono); font-size: 11px; border: 1px solid var(--ink); }
+.map-global .tension.t0 { background: var(--white); }
+.map-global .tension.t1 { background: #effabf; }
+.map-global .tension.t2 { background: #ffb59f; }
+.map-global .tension.t3 { background: var(--tomato); color: var(--white); }
+@media (max-width: 600px) {
+  .lc-title { min-width: 100%; }
+  .lc-chip { padding: 6px 9px; font-size: 13px; }
+}
