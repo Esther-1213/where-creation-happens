@@ -327,7 +327,7 @@ window.ScoreEngine = (() => {
         cutoff: config.cond === "filter" ? 900 + cond * 7600 : 5200,
         stringCutoff: config.cond === "filter" ? 520 + cond * 3600 : 2400,
         // 숨소리: 숨구멍이 열린 만큼 공기 소리가 섞여요 (옵션 이름은 예전 링크 호환을 위해 "space" 유지)
-        breath: config.cond === "space" ? 0.004 + cond * 0.05 : 0.0035,
+        breath: config.cond === "space" ? 0.004 + cond * 0.032 : 0.0035,
         wet: config.cond === "distance"
           ? 0.14 + (1 - cond) * 0.9
           : config.story === "protect" && phase === "stress" ? 0.5 : 0.34,
@@ -808,25 +808,52 @@ window.ScoreEngine = (() => {
     node.glassLevel = bus(0.45, 0.8, 0.28);
 
     // 공기
+    // 거친 지직거림(흰 소음) 대신 부드러운 갈색 소음: 숨결처럼 들리게
     const air = context.createBuffer(2, SR * 4, SR);
     for (let ch = 0; ch < 2; ch++) {
       const data = air.getChannelData(ch);
       const random = rng(31337 + ch);
-      for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+      let brown = 0;
+      for (let i = 0; i < data.length; i++) {
+        brown = (brown + 0.02 * (random() * 2 - 1)) / 1.02;
+        data[i] = brown * 3.2;
+      }
+      // 반복 이음매에서 '틱' 소리가 나지 않게 끝을 처음으로 이어 붙여요
+      const seam = Math.floor(SR * 0.05);
+      for (let i = 0; i < seam; i++) {
+        const k = i / seam;
+        data[data.length - seam + i] = data[data.length - seam + i] * (1 - k) + data[i] * k;
+      }
     }
     const airSource = context.createBufferSource();
     airSource.buffer = air;
     airSource.loop = true;
     const airBand = context.createBiquadFilter();
     airBand.type = "bandpass";
-    airBand.frequency.value = 1700;
-    airBand.Q.value = 0.4;
+    airBand.frequency.value = 900;
+    airBand.Q.value = 0.7;
+    const airSoft = context.createBiquadFilter();
+    airSoft.type = "lowpass";
+    airSoft.frequency.value = 2400;
     const airGain = context.createGain();
     airGain.gain.value = 0.0035;
     node.airGain = airGain;
+    // 들숨·날숨처럼 천천히 부풀었다 가라앉아요 (약 6초 주기)
+    const swell = context.createGain();
+    swell.gain.value = 0.65;
+    const lfo = context.createOscillator();
+    lfo.frequency.value = 0.16;
+    const lfoDepth = context.createGain();
+    lfoDepth.gain.value = 0.35;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(swell.gain);
+    lfo.start(0);
+    node.sources.push(lfo);
     airSource.connect(airBand);
-    airBand.connect(airGain);
-    airGain.connect(node.master);
+    airBand.connect(airSoft);
+    airSoft.connect(airGain);
+    airGain.connect(swell);
+    swell.connect(node.master);
     airSource.start(0);
     node.sources.push(airSource);
 
@@ -911,7 +938,7 @@ window.ScoreEngine = (() => {
         node.vibratoDepth.connect(osc.detune);
         osc.connect(env);
         osc.start(time);
-        osc.stop(hold + 4);
+        osc.stop(hold + 3);
         node.sources.push(osc);
       }
     }
@@ -958,12 +985,12 @@ window.ScoreEngine = (() => {
       osc.frequency.value = frequency * ratio;
       const env = context.createGain();
       env.gain.setValueAtTime(0, time);
-      env.gain.linearRampToValueAtTime(note.vel * amp * 0.15 * boost, time + 0.004);
-      env.gain.setTargetAtTime(0, time + 0.004, tau * (boost > 1 ? 1.6 : 1));
+      env.gain.linearRampToValueAtTime(note.vel * amp * 0.15 * boost, time + 0.008);
+      env.gain.setTargetAtTime(0, time + 0.008, tau * (boost > 1 ? 1.6 : 1));
       osc.connect(env);
       env.connect(node.glassLevel);
       osc.start(time);
-      osc.stop(time + tau * 11);
+      osc.stop(time + 0.004 + tau * (boost > 1 ? 1.6 : 1) * 5.5);
       node.sources.push(osc);
     }
   }
