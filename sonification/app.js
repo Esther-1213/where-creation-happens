@@ -232,7 +232,7 @@ async function playFull(config) {
       if (day !== lastDay) {
         lastDay = day;
         updateLive(config, day);
-        Visuals.setMood(E.phaseOf(day));
+        Visuals.setMood(E.phaseOf(day, E.normalize(config).group));
         Visuals.setDay(day);
         Visuals.pulse(0.6);
       }
@@ -258,7 +258,7 @@ function updatePlayhead(seconds, duration) {
   if (day && duration) {
     const bar = duration / E.BARS;
     const d = Math.min(14, Math.floor(seconds / bar));
-    const phase = E.phaseOf(d);
+    const phase = E.phaseOf(d, E.normalize(state.view === "flow" ? state.config : currentScoreConfig()).group);
     day.textContent = seconds ? `d${d} · ${tx(C.PHASES[phase].name)}` : "";
   }
 }
@@ -400,7 +400,6 @@ function homeView() {
           )}</p>
           <div class="actions">
             <button type="button" class="primary big" id="begin">${t("시작하기", "Begin")} →</button>
-            <button type="button" class="secondary big" id="soundcheck">${t("소리 확인", "Sound check")}</button>
           </div>`,
         foot: `
           <span>${t("질문 11개", "11 QUESTIONS")}</span>
@@ -642,39 +641,87 @@ function physiology(group, day) {
   return lines;
 }
 
-// 지금 이 순간: 데이터 → 소리
+// 지금 이 순간: 데이터 → 나의 선택 → 소리 (연결 지도)
+const midiName = m => ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][m % 12] + (Math.floor(m / 12) - 1);
+
 function liveRows(config, day) {
   const c = E.normalize(config);
   const score = E.build(c);
-  const f = score.frames[Math.max(0, Math.min(14, day))];
+  const d = Math.max(0, Math.min(14, day));
+  const f = score.frames[d];
   const v = f.values;
   const r = f.raw;
-  const count = score.notes.filter(n =>
-    (n.voice === "piano" || n.voice === "lead") && n.time >= f.time - 0.1 && n.time < f.time + score.bar - 0.1
-  ).length;
+  const base = PLANT_DATA.groups[c.group][0];
+  const measured = PLANT_DATA.days.includes(d);
+  const inBar = n => n.time >= f.time - 0.1 && n.time < f.time + score.bar - 0.1;
+  const barNotes = score.notes.filter(inBar);
+  const count = barNotes.filter(n => n.voice === "piano" || n.voice === "lead").length;
+  const lead = barNotes.find(n => n.voice === "lead");
+  const glass = barNotes.filter(n => n.voice === "glass").length;
+  const pad = barNotes.find(n => n.voice === "strings");
+  const phase = E.phaseOf(d, c.group);
 
-  const photoLevel = level(c.photo === "invert" ? 1 - v.photo : v.photo);
-  const photoFx = c.photo === "density" ? t(`음 ${count}개`, `${count} notes`) : t(`선율 ${photoLevel}`, `melody ${photoLevel}`);
-  const condFx = c.cond === "filter" ? t(`밝기 ${level(v.cond)}`, `brightness ${level(v.cond)}`)
-    : c.cond === "space" ? (v.cond < 0.45 ? t("왼쪽으로", "to the left") : v.cond > 0.55 ? t("오른쪽으로", "to the right") : t("가운데", "centre"))
-    : v.cond < 0.4 ? t("멀리", "far") : v.cond > 0.7 ? t("가까이", "near") : t("중간 거리", "mid distance");
-  const waterFx = c.water === "sustain" ? t(`음 길이 ${level(v.water)}`, `note length ${level(v.water)}`) : t("쓰지 않음", "not used");
-  const rootFx = t(`첼로 ${level(v.root)}`, `cello ${level(v.root)}`);
+  // [이름, 데이터 비율(D00 대비), 선택 라벨, 선택 종류, 소리 설명, 소리 미터 0~1]
+  const rows = [
+    ["photo", r.photo / base.photo.mean, optionLabel("photo", c.photo), "you",
+      c.photo === "density" ? t(`마디에 음 ${count}개`, `${count} notes this bar`)
+        : t(`선율 ${lead ? midiName(lead.midi) : "—"}`, `melody ${lead ? midiName(lead.midi) : "—"}`),
+      c.photo === "density" ? (count - 3) / 7 : (lead ? (lead.midi - 60) / 30 : 0.5)],
+    ["cond", r.cond / base.cond.mean, optionLabel("cond", c.cond), "you",
+      c.cond === "filter" ? t(`밝기 ${Math.round(v.cond * 100)}%`, `brightness ${Math.round(v.cond * 100)}%`)
+        : c.cond === "space" ? t(`숨소리 ${level(v.cond)}`, `breath ${level(v.cond)}`)
+        : t(v.cond < 0.4 ? "멀리" : v.cond > 0.7 ? "가까이" : "중간 거리", v.cond < 0.4 ? "far" : v.cond > 0.7 ? "near" : "mid distance"),
+      c.cond === "distance" ? 1 - (f.wet - 0.14) / 0.9 : v.cond],
+    ["npq", r.npq / base.npq.mean, t("유리음 반짝임", "Glass shimmer"), "author",
+      t(`반짝임 ${glass}번`, `${glass} glints`), (glass - 1) / 6],
+    ["water", r.water / base.water.mean, optionLabel("water", c.water), c.water === "sustain" ? "you" : "off",
+      c.water === "sustain" ? t(`음 길이 ${level(v.water)}`, `note length ${level(v.water)}`) : t("쓰지 않음", "not used"),
+      c.water === "sustain" ? v.water : 0],
+    ["pigment", r.chl / base.pigments[0], optionLabel("pigment", c.pigment), c.pigment === "on" ? "you" : "off",
+      c.pigment === "on" ? t(`현악 ${pad ? pad.midis.length : 4}겹`, `${pad ? pad.midis.length : 4}-note strings`) : t("쓰지 않음", "not used"),
+      c.pigment === "on" ? v.chl : 0],
+    ["root", r.root / base.root.mean, t("첼로 세기", "Cello loudness"), "author",
+      t(`첼로 ${level(v.root)}`, `cello ${level(v.root)}`), v.root]
+  ];
+  const name = key => key === "pigment" ? t("햇빛을 받는 색소", "Light-catching pigment") : tx(C.TERMS[key].plain);
+  const whoLabel = { you: t("나의 선택", "your choice"), author: t("작가 고정", "fixed"), off: t("끔", "off") };
 
-  const row = (key, value, norm, fx) => `
-    <div class="lr">
-      <span class="lr-name">${esc(tx(C.TERMS[key].plain))}</span>
-      <span class="lr-val">${value}</span>
-      <span class="lr-bar"><i style="width:${Math.round(norm * 100)}%"></i></span>
-      <span class="lr-fx">→ ${esc(fx)}</span>
+  const storyFx = phase === "stress"
+    ? (c.story === "protect" ? t("힘든 시기 → 소리를 작고 멀게", "hard days → smaller, farther")
+      : c.story === "pause" ? t("힘든 시기 → 쉼표를 늘림", "hard days → more rests")
+      : t("힘든 시기 → 그대로 견딤", "hard days → holds steady"))
+    : phase === "recovery"
+      ? (c.story === "protect" ? t("회복기 → 천천히 원래 크기로", "recovery → slowly regains size")
+        : c.story === "pause" ? t("회복기 → 음이 다시 채워짐", "recovery → notes return")
+        : t("회복기 → 더 높은 길로", "recovery → a higher path"))
+      : t("처음 → 기준 소리", "start → baseline");
+
+  return `
+    <div class="map" data-day="${d}">
+      <div class="map-head"><span>${t("데이터", "DATA")} · D${String(d).padStart(2, "0")}${measured ? "" : " ≈"}</span><span>${t("연결", "LINK")}</span><span>${t("지금 소리", "SOUND NOW")}</span></div>
+      ${rows.map(([key, ratio, choice, kind, fx, meter]) => {
+        const pc = Math.round(ratio * 100);
+        return `
+        <div class="mrow k-${kind}">
+          <div class="m-data">
+            <span class="m-name">${esc(name(key))}</span>
+            <span class="m-bar" title="D00 = 100%"><i style="width:${Math.min(100, pc / 2)}%"></i><b></b></span>
+            <span class="m-pc ${pc > 102 ? "up" : pc < 98 ? "down" : ""}">${measured ? "" : "≈"}${pc}%</span>
+          </div>
+          <div class="m-link"><span class="m-line"></span><span class="m-chip">${esc(choice)}<small>${whoLabel[kind]}</small></span><span class="m-line"></span></div>
+          <div class="m-sound">
+            <span class="m-fx">${esc(fx)}</span>
+            <span class="m-meter"><i style="width:${Math.round(Math.max(0, Math.min(1, meter)) * 100)}%"></i></span>
+          </div>
+        </div>`;
+      }).join("")}
+      <div class="map-global">
+        <span><small>${t("속도", "Tempo")}</small>${score.bpm} BPM</span>
+        <span><small>${t("화음의 빛깔", "Harmony")}</small>${esc(optionLabel("mode", c.mode))} · ${esc(f.chord)}</span>
+        <span><small>${t("주인공 악기", "Lead")}</small>${esc(optionLabel("lead", c.lead))}</span>
+        <span class="g-story ph-${phase}"><small>${t("나의 해석", "Your reading")} · ${esc(optionLabel("story", c.story))}</small>${esc(storyFx)}</span>
+      </div>
     </div>`;
-
-  return [
-    row("photo", r.photo.toFixed(2), v.photo, photoFx),
-    row("cond", r.cond.toFixed(3), v.cond, condFx),
-    row("water", (r.water * 100).toFixed(1) + "%", v.water, waterFx),
-    row("root", r.root.toFixed(3), v.root, rootFx)
-  ].join("");
 }
 
 function liveNote(group, day) {
@@ -704,7 +751,7 @@ function updateLive(config, day) {
   const g = E.normalize(config).group;
   const d = $("#liveDay");
   if (!d) return;
-  d.textContent = `D${String(day).padStart(2, "0")} · ${tx(C.PHASES[E.phaseOf(day)].name)}`;
+  d.textContent = `D${String(day).padStart(2, "0")} · ${tx(C.PHASES[E.phaseOf(day, g)].name)}`;
   const ev = C.EVENTS[g][day];
   $("#liveEvent").textContent = ev ? tx(ev) : "";
   $("#liveRead").innerHTML = liveRows(config, day);
@@ -905,7 +952,7 @@ function recordTable(group) {
   const trend = pc => (pc > 102 ? "up" : pc < 98 ? "down" : "");
 
   const head = days.map(d =>
-    `<th scope="col" data-col="${d}" class="ph-${E.phaseOf(d)} ${est[d].measured ? "m" : "e"}"><button type="button" data-day="${d}" aria-label="${t(`${d}일째 해설 보기`, `Show day ${d}`)}">${dd(d)}</button></th>`
+    `<th scope="col" data-col="${d}" class="ph-${E.phaseOf(d, group)} ${est[d].measured ? "m" : "e"}"><button type="button" data-day="${d}" aria-label="${t(`${d}일째 해설 보기`, `Show day ${d}`)}">${dd(d)}</button></th>`
   ).join("");
 
   const events = days.map(d => {
@@ -940,7 +987,7 @@ function recordTable(group) {
   const list = days.map(d => {
     const { point, measured } = est[d];
     const ev = C.EVENTS[group][d];
-    return `<li data-col="${d}" class="ph-${E.phaseOf(d)} ${measured ? "m" : "est"}">
+    return `<li data-col="${d}" class="ph-${E.phaseOf(d, group)} ${measured ? "m" : "est"}">
       <button type="button" data-day="${d}" class="rl-day">
         <b>${dd(d)}</b>
         <span class="rl-tag">${measured ? t("잰 날", "measured") : t("추정", "estimate")}</span>
@@ -1159,10 +1206,9 @@ function explain(config, analysis) {
         `By day 7 the pores were only ${condP}% as open as on day 0, so the sound grew about ${Math.max(0, dBright)}% darker — where the waveform turns grey-green.`
       ));
     } else if (c.cond === "space") {
-      const pan = avg(bars, 5, 8, b => b.pan);
       s.push(t(
-        `숨구멍이 처음의 ${condP}%만 열리자, 피아노가 ${pan < 0 ? "왼쪽" : "오른쪽"}으로 옮겨 갔어요. 헤드폰으로 들으면 위치가 바뀌는 게 느껴져요.`,
-        `With the pores only ${condP}% as open as day 0, the piano drifted to the ${pan < 0 ? "left" : "right"}. You can hear it move on headphones.`
+        `숨구멍이 처음의 ${condP}%만 열리자, 공기가 드나드는 숨소리가 그만큼 잦아들었어요.`,
+        `With the pores only ${condP}% as open as day 0, the breath of air in the sound faded with them.`
       ));
     } else {
       s.push(t(
@@ -1184,19 +1230,31 @@ function explain(config, analysis) {
     }
   }
 
+  const npqX = raw(stressDay).npq / raw(0).npq;
+  if (npqX > 1.1) {
+    const glassAt = day => score.notes.filter(n => n.voice === "glass" && n.time >= f[day].time - 0.05 && n.time < f[day].time + score.bar - 0.05).length;
+    s.push(t(
+      `남는 빛을 열로 버리는 힘(NPQ)이 처음의 ${npqX.toFixed(1)}배가 되자, 높은 유리음이 마디당 ${glassAt(0)}번에서 ${glassAt(stressDay)}번으로 촘촘하게 반짝였어요.`,
+      `As NPQ (shedding spare light as heat) rose to ${npqX.toFixed(1)}× day 0, the high glass glints went from ${glassAt(0)} to ${glassAt(stressDay)} per bar.`
+    ));
+  }
+
   blocks.push({ phase: "stress", lines: s });
 
   // 3. 회복기
   const r = [];
   const photoR = pct(raw(stressDay).photo, raw(14).photo);
-  r.push(t(
+  r.push(c.group === "control" ? t(
+    `평소처럼 돌본 토마토도 7일째 이후 잎이 일하는 힘이 조금씩 줄었어요(14일째는 7일째의 ${photoR}%). 데이터가 그렇게 말하기 때문에, 이 곡에는 따로 '회복기'가 없어요.`,
+    `Even the cared-for tomato's leaf work eased after day 7 (day 14 is ${photoR}% of day 7). The data says so, so this piece has no separate recovery.`
+  ) : t(
     `7일째부터 다시 돌보자, 14일째 잎이 일하는 힘은 7일째의 ${photoR}%가 되었어요.`,
     `After care resumed on day 7, leaf work on day 14 reached ${photoR}% of day 7.`
   ));
   if (c.story === "return") {
     r.push(t(
-      "'다른 길로 돌아오는 중'이라는 해석 때문에, 선율은 처음 지나온 길이 아닌 더 높은 길로 올라가고 유리 종이 더 자주 울려요.",
-      "Because you read it as 'coming back another way', the melody climbs a higher path than before and the glass bells ring more often."
+      "'다른 길로 돌아오는 중'이라는 해석 때문에, 선율은 처음 지나온 길이 아닌 더 높은 길로 올라가고 소리도 조금 더 커져요.",
+      "Because you read it as 'coming back another way', the melody climbs a higher path than before and grows a little louder."
     ));
   } else if (c.story === "protect") {
     r.push(t("회복은 한 번에 오지 않아요. 소리도 조금씩 원래 크기를 되찾아요.", "Recovery doesn't come at once; the sound regains its size gradually."));
@@ -1582,20 +1640,24 @@ function showRules() {
       t("다음 날 광합성이 늘면 오르고, 줄면 내려가요", "Up if tomorrow's photosynthesis rises, down if it falls"),
       t("선율이 머무는 높이 곡선(해석 선택)", "The height curve the melody rests on (your reading)"),
       t("화음 구성음만 사용", "Chord tones only")],
-    [t("소리의 밝기 · 좌우 · 거리", "Brightness · left–right · distance"),
+    [t("소리의 밝기 · 숨소리 · 거리", "Brightness · breath · distance"),
       t("기공전도도(숨구멍이 열린 정도)", "Stomatal conductance (how open the pores are)"),
       t("셋 중 하나", "One of the three"),
       NONE],
     [t("음이 끌리는 길이", "How long notes ring"),
-      t("줄기와 잎의 물", "Water in stems and leaves"),
+      t("줄기와 잎의 물 (처음 대비 비율: 변화가 작으면 작게 들려요)", "Water in stems and leaves (ratio to day 0: small changes sound small)"),
       t("쓰기 / 쓰지 않기", "Use / don't use"),
       t("쓰지 않으면 고정 길이", "Fixed length if unused")],
-    [t("음색", "Timbre"),
-      t("색소 비율(엽록소 a·b, 카로티노이드)", "Pigment ratios (chlorophyll a, b, carotenoids)"),
-      t("섞기 / 섞지 않기", "Mix / don't mix"),
+    [t("현악 화음의 두께 · 따뜻함", "Thickness and warmth of the strings"),
+      t("엽록소 a (햇빛을 받는 색소)", "Chlorophyll a (light-catching pigment)"),
+      t("쓰기 / 쓰지 않기", "Use / don't use"),
       NONE],
+    [t("높은 유리음의 반짝임", "High glass shimmer"),
+      t("NPQ (남는 빛을 열로 버리는 힘): 클수록 촘촘하고 떨리게", "NPQ (shedding spare light as heat): higher means denser, trembling"),
+      NONE,
+      t("이 연결은 작가 고정", "This link is fixed by the author")],
     [t("첼로의 세기", "Cello loudness"),
-      t("뿌리에 쓴 몫", "Share invested in roots"),
+      t("뿌리에 쓴 몫 (처음 대비 비율)", "Share invested in roots (ratio to day 0)"),
       NONE,
       t("이 연결은 작가 고정", "This link is fixed by the author")],
     [t("속도", "Tempo"), NONE, t("60 / 72 / 86 BPM", "60 / 72 / 86 BPM"), NONE],
@@ -1603,14 +1665,15 @@ function showRules() {
       t("화음의 빛깔 3가지 중 하나", "One of three harmonic colours"),
       t("빛깔마다 15개 화음을 작가가 씀", "15 chords per colour, written by the author")],
     [t("주인공 악기", "Lead voice"), NONE, t("피아노 / 현악기 / 유리", "Piano / strings / glass"), NONE],
-    [t("세기의 큰 흐름", "Overall dynamics"), NONE,
+    [t("세기의 큰 흐름", "Overall dynamics"),
+      t("힘든 시기 · 회복기 구간: 스트레스 지수(광합성 감소, NPQ 증가, 숨구멍 닫힘 중 가장 큰 값)가 0.25를 넘는 날이 '힘든 시기', 그 뒤 다시 나아지는 날이 '회복기'", "Hard / recovery sections: days whose stress index (largest of photosynthesis drop, NPQ rise, pore closing) exceeds 0.25 are 'hard'; later improving days are 'recovery'"),
       t("해석(지키는 중 / 쉬어 가는 중 / 돌아오는 중)", "Your reading (protecting / pausing / returning)"),
-      t("구간은 날짜로 고정: D02–07 · D08–14", "Sections fixed by date: D02–07 · D08–14")],
+      t("구간마다 얼마나 바꿀지", "How strongly each section changes")],
     [t("재지 않은 날", "Unmeasured days"),
       t("앞뒤 측정값을 직선으로 이은 추정값", "Straight-line estimate between measured days"),
       NONE, NONE],
-    [t("NPQ(빛을 열로 버리는 힘)", "NPQ (shedding light as heat)"),
-      t("기록과 해설에만 보여 주고, 소리에는 쓰지 않아요", "Shown in the record and notes only, not used in the sound"),
+    [t("주의", "Caveat"),
+      t("물과 뿌리는 측정이 4번뿐이고, 광합성·숨구멍은 같은 날에도 개체 차이가 커요. 작은 소리 차이를 큰 의미로 읽지 마세요.", "Water and roots have only 4 samples, and photosynthesis and pores vary a lot between plants on the same day. Don't read small sound differences as big ones."),
       NONE, NONE]
   ];
 
@@ -1711,31 +1774,6 @@ function bind() {
     go("flow", { hash: "" });
   });
 
-  onClick("#soundcheck", async event => {
-    const button = event.currentTarget;
-    if (state.audio === "check") {
-      stopAudio();
-      button.textContent = t("소리 확인", "Sound check");
-      return;
-    }
-    stopAudio();
-    E.unlock();
-    state.audio = "check";
-    button.textContent = t("준비 중…", "Preparing…");
-    try {
-      await E.play(E.DEFAULTS, { limit: 9 });
-      button.textContent = t("멈추기", "Stop");
-      setTimeout(() => {
-        if (state.audio === "check") stopAudio();
-        if (button.isConnected) button.textContent = t("소리 확인", "Sound check");
-      }, 9200);
-    } catch (error) {
-      stopAudio();
-      button.textContent = t("소리 확인", "Sound check");
-    }
-  });
-
-  // 선택
   onClick("[data-pick]", event => {
     const [key, value] = event.currentTarget.dataset.pick.split(":");
     if (key === "before") state.before = Number(value);
