@@ -32,8 +32,9 @@ const ALLOWED = {
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET_NAME);
-  if (!sh) {
-    sh = ss.insertSheet(SHEET_NAME);
+  if (!sh) sh = ss.insertSheet(SHEET_NAME);
+  // 탭을 직접 만들어 둔 경우에도 첫 줄에 머리글을 넣어요 (없으면 첫 응답이 머리글로 읽혀 사라져요)
+  if (sh.getLastRow() === 0) {
     sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
   }
