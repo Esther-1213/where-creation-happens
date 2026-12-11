@@ -216,7 +216,7 @@ window.CONTENT = (() => {
       preview: [4, 4],
       options: {
         filter: { label: L("소리의 밝기로", "As brightness"), detail: L("열릴수록 맑고 또렷하게, 닫힐수록 먹먹하게.", "Open sounds clear; closed sounds muffled.") },
-        space: { label: L("왼쪽·오른쪽 위치로", "As left–right position"), detail: L("열린 정도에 따라 소리가 좌우로 옮겨 다녀요. 헤드폰으로 들어 보세요.", "The sound drifts left or right with it. Best on headphones.") },
+        space: { label: L("숨소리로", "As breath"), detail: L("열릴수록 공기가 드나드는 숨소리가 커지고, 닫히면 잦아들어요. 폰 스피커에서도 들려요.", "The more open, the louder the breath of air; closing pores fade it. Works on phone speakers too.") },
         distance: { label: L("소리의 거리로", "As distance"), detail: L("닫힐수록 소리가 멀어지고 울림이 커져요.", "As they close, the sound moves away and echoes more.") }
       }
     },
@@ -228,7 +228,7 @@ window.CONTENT = (() => {
       question: L("식물이 머금은 물을 어떻게 들려줄까요?", "How should we hear the water the plant holds?"),
       preview: [4, 4],
       options: {
-        sustain: { label: L("음이 남는 길이로", "As how long notes ring"), detail: L("촉촉할수록 음이 길게 이어져요.", "The moister it is, the longer each note rings.") },
+        sustain: { label: L("음이 남는 길이로", "As how long notes ring"), detail: L("촉촉할수록 음이 길게 이어져요. 물은 14일 동안 최대 7%만 변해서, 차이도 그만큼 작게 들려요.", "The moister it is, the longer each note rings. Water changes by at most 7% over 14 days, so the difference sounds just as small.") },
         fixed: { label: L("쓰지 않기", "Leave it out"), detail: L("모든 음을 같은 길이로 연주해요.", "Every note keeps the same length.") }
       }
     },
@@ -240,8 +240,8 @@ window.CONTENT = (() => {
       question: L("잎의 색을 만드는 물질을 소리에 섞을까요?", "Should the leaf's colours colour the sound?"),
       preview: [0, 4],
       options: {
-        on: { label: L("소리의 결로 섞기", "Blend into the texture"), detail: L("엽록소 a는 밝기, b는 피아노의 크기, β카로틴은 유리 같은 반짝임이 돼요.", "Chlorophyll a sets brightness, b the piano level, β-carotene the glassy shimmer.") },
-        off: { label: L("섞지 않기", "Leave it out"), detail: L("색소와 상관없이 고르게 들려요.", "The texture stays even.") }
+        on: { label: L("현악기의 두께로", "As thickness of the strings"), detail: L("햇빛을 받는 엽록소 a가 많을수록 현악기 화음이 두껍고 따뜻해져요. 엽록소가 줄면 소리가 얇아져요.", "More chlorophyll a (the light-catcher) makes the string chords thicker and warmer; less makes them thin.") },
+        off: { label: L("쓰지 않기", "Leave it out"), detail: L("현악기는 늘 같은 두께로 연주해요.", "The strings keep the same thickness.") }
       }
     },
     {
@@ -286,9 +286,9 @@ window.CONTENT = (() => {
   ];
 
   const PHASES = {
-    start: { label: L("처음 (d0–d1)", "Start (d0–d1)"), name: L("처음", "Start") },
-    stress: { label: L("힘든 시기 (d2–d7)", "Hard days (d2–d7)"), name: L("힘든 시기", "Hard days") },
-    recovery: { label: L("다시 돌보기 시작한 뒤 (d8–d14)", "After care resumed (d8–d14)"), name: L("회복기", "Recovery") }
+    start: { label: L("처음 (기준)", "Start (baseline)"), name: L("처음", "Start") },
+    stress: { label: L("힘든 시기 (데이터로 정해요)", "Hard days (set by the data)"), name: L("힘든 시기", "Hard days") },
+    recovery: { label: L("다시 나아지는 시기 (데이터로 정해요)", "Getting better (set by the data)"), name: L("회복기", "Recovery") }
   };
 
   // 날짜별로 식물에게 일어난 일 (처리 일정)

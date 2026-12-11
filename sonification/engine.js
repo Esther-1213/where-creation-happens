@@ -148,6 +148,12 @@ window.ScoreEngine = (() => {
     return Math.max(0, Math.min(1, (value - min) / (max - min || 1)));
   }
 
+  function chlNorm(value) {
+    const all = allPoints().map(point => point.pigments[0]);
+    const min = Math.min(...all), max = Math.max(...all);
+    return Math.max(0, Math.min(1, (value - min) / (max - min || 1)));
+  }
+
   function ratios(pigments) {
     const total = pigments.reduce((sum, v) => sum + v, 0) || 1;
     return pigments.map(v => v / total);
@@ -215,7 +221,44 @@ window.ScoreEngine = (() => {
     return best;
   }
 
-  const phaseOf = day => (day >= 8 ? "recovery" : day >= 2 ? "stress" : "start");
+  // 구간은 날짜가 아니라 그 토마토의 데이터로 정해요.
+  // 스트레스 지수 = 처음(D00) 대비 광합성이 준 정도, NPQ가 는 정도, 숨구멍이 닫힌 정도 중 가장 큰 값
+  const STRESS_LINE = 0.25;
+  function stressIndex(group, day) {
+    const p = at(group, day);
+    const p0 = PLANT_DATA.groups[group][0];
+    return Math.max(
+      0,
+      1 - p.photo.mean / p0.photo.mean,
+      p.npq.mean / p0.npq.mean - 1,
+      1 - p.cond.mean / p0.cond.mean
+    );
+  }
+  const phaseCache = {};
+  function phasesFor(group) {
+    if (phaseCache[group]) return phaseCache[group];
+    const out = [];
+    let wasStressed = false;
+    for (let d = 0; d < BARS; d++) {
+      const s = stressIndex(group, d);
+      const prev = d > 0 ? stressIndex(group, d - 1) : s;
+      const photoUp = d > 0 && at(group, d).photo.mean > at(group, d - 1).photo.mean;
+      let phase = "start";
+      if (wasStressed && s < prev && photoUp) phase = "recovery";      // 스트레스가 줄고 광합성이 다시 오를 때
+      else if (s >= STRESS_LINE) phase = "stress";
+      else if (wasStressed) phase = "recovery";
+      if (phase === "stress") wasStressed = true;
+      out.push(phase);
+    }
+    return (phaseCache[group] = out);
+  }
+  const phaseOf = (day, group = "drought") =>
+    phasesFor(PLANT_DATA.groups[group] ? group : "drought")[Math.max(0, Math.min(BARS - 1, day))];
+
+  // 변화 폭이 작은 지표(물·뿌리)는 처음 대비 '비율'로: 절반 = 0, 같음 = 0.5, 두 배 = 1
+  function ratioScale(value, base) {
+    return Math.max(0, Math.min(1, 0.5 + Math.log2(value / base) / 2));
+  }
 
 
   /* ── 선택과 데이터로 악보 만들기 ──────── */
@@ -232,15 +275,18 @@ window.ScoreEngine = (() => {
 
     for (let bar = 0; bar < BARS; bar++) {
       const day = bar;
-      const phase = phaseOf(day);
+      const phase = phaseOf(day, config.group);
       const point = at(config.group, day);
+      const base = PLANT_DATA.groups[config.group][0];
       const next = at(config.group, Math.min(14, day + 1));
 
       const photo = norm("photo", point.photo.mean);
       const photoNext = norm("photo", next.photo.mean);
       const cond = norm("cond", point.cond.mean);
-      const water = norm("water", point.water.mean);
-      const root = norm("root", point.root.mean);
+      const water = ratioScale(point.water.mean, base.water.mean);
+      const root = ratioScale(point.root.mean, base.root.mean);
+      const npq = norm("npq", point.npq.mean);
+      const chl = config.pigment === "on" ? chlNorm(point.pigments[0]) : 0.5;
 
       const chord = chords[bar];
       const time = bar * BAR;
@@ -251,7 +297,10 @@ window.ScoreEngine = (() => {
       let arc = 0.88 + 0.16 * Math.sin(Math.PI * bar / (BARS - 1));
       if (config.story === "protect") {
         if (phase === "stress") arc *= 0.74;
-        if (phase === "recovery") arc *= 0.74 + 0.26 * ((bar - 8) / 6);
+        if (phase === "recovery") {
+          const first = phasesFor(config.group).indexOf("recovery");
+          arc *= 0.74 + 0.26 * Math.min(1, (bar - first) / Math.max(1, BARS - 1 - first));
+        }
       }
       if (config.story === "return" && phase === "recovery") arc *= 1.08;
 
@@ -262,26 +311,31 @@ window.ScoreEngine = (() => {
         day,
         phase,
         chord: chord.name,
-        values: { photo, cond, water, root },
+        values: { photo, cond, water, root, npq, chl },
         raw: {
           photo: point.photo.mean,
           cond: point.cond.mean,
           water: point.water.mean,
-          root: point.root.mean
+          root: point.root.mean,
+          npq: point.npq.mean,
+          chl: point.pigments[0]
         },
+        stress: stressIndex(config.group, day),
         interpolated: !PLANT_DATA.days.includes(day),
 
         // 숨구멍(기공전도도) → 밝기 / 좌우 / 거리
         cutoff: config.cond === "filter" ? 900 + cond * 7600 : 5200,
         stringCutoff: config.cond === "filter" ? 520 + cond * 3600 : 2400,
-        pan: config.cond === "space" ? (cond - 0.5) * 1.4 : 0,
+        // 숨소리: 숨구멍이 열린 만큼 공기 소리가 섞여요 (옵션 이름은 예전 링크 호환을 위해 "space" 유지)
+        breath: config.cond === "space" ? 0.004 + cond * 0.05 : 0.0035,
         wet: config.cond === "distance"
           ? 0.14 + (1 - cond) * 0.9
           : config.story === "protect" && phase === "stress" ? 0.5 : 0.34,
 
-        timbre: config.pigment === "on"
-          ? pigmentNorm(point.pigments)
-          : [0.5, 0.5, 0.5]
+        // 엽록소 a → 현악 화음의 두께와 따뜻함
+        chl,
+        // NPQ → 높은 유리음의 반짝임(떨림)
+        shimmer: npq
       });
 
 
@@ -309,8 +363,8 @@ window.ScoreEngine = (() => {
 
           notes.push({
             voice: "piano",
-            time: time + slot * BEAT / 2 +
-              (hash(bar, slot) - 0.5) * 0.022 + (slot % 2 ? 0.028 : 0),
+            time: Math.max(0, time + slot * BEAT / 2 +
+              (hash(bar, slot) - 0.5) * 0.022 + (slot % 2 ? 0.028 : 0)),
             midi: pool[idx],
             dur: sustain ? BEAT * (0.7 + water * 3.3) : BEAT * 1.5,
             vel: arc * (
@@ -378,9 +432,9 @@ window.ScoreEngine = (() => {
       notes.push({
         voice: "strings",
         time: Math.max(0, time - 0.2),
-        midis: inRange(chord.tones, 50, 67).slice(-4),
+        midis: inRange(chord.tones, 45, 72).slice(-(3 + Math.round(chl * 3))),
         dur: last ? BAR * 1.9 : sustain ? BAR * (0.55 + water * 0.7) : BAR * 0.95,
-        vel: 0.5
+        vel: 0.36 + chl * 0.26
       });
 
 
@@ -395,20 +449,24 @@ window.ScoreEngine = (() => {
       });
 
 
-      /* 유리 배음층 (β카로틴) */
+      /* 유리 반짝임: NPQ(남는 빛을 열로 버리는 힘)가 클수록 촘촘하고 떨리게 */
 
-      let glassSlots = bar % 2 === 0 ? [0, 6] : [0];
-      if (config.story === "return" && phase === "recovery") glassSlots = [0, 3, 6];
-
-      for (const slot of glassSlots) {
-        if (last && slot !== 0) continue;
-        notes.push({
-          voice: "glass",
-          time: time + slot * BEAT / 2 + 0.03,
-          midi: Math.min(96, melody + 12),
-          dur: 2.4,
-          vel: 0.32
-        });
+      {
+        const count = 1 + Math.round(npq * 6);                // 마디당 1~7번
+        const order = [0, 4, 2, 6, 1, 5, 3, 7];
+        const top = inRange(chord.tones, melody + 7, melody + 19);
+        for (let k = 0; k < count; k++) {
+          const slot = order[k];
+          if (last && slot !== 0) continue;
+          const flicker = npq > 0.45 && k % 2 === 1;          // 높을 때는 두 음 사이를 오가며 떨려요
+          notes.push({
+            voice: "glass",
+            time: time + slot * BEAT / 2 + 0.03 + (hash(bar, slot, 7) - 0.5) * 0.01,
+            midi: Math.min(98, (top[flicker ? 1 : 0] || melody + 12)),
+            dur: 1.2 + (1 - npq) * 1.6,
+            vel: 0.16 + npq * 0.22
+          });
+        }
       }
     }
 
@@ -761,10 +819,11 @@ window.ScoreEngine = (() => {
     airSource.loop = true;
     const airBand = context.createBiquadFilter();
     airBand.type = "bandpass";
-    airBand.frequency.value = 1400;
+    airBand.frequency.value = 1700;
     airBand.Q.value = 0.4;
     const airGain = context.createGain();
     airGain.gain.value = 0.0035;
+    node.airGain = airGain;
     airSource.connect(airBand);
     airBand.connect(airGain);
     airGain.connect(node.master);
@@ -917,18 +976,14 @@ window.ScoreEngine = (() => {
 
     score.frames.forEach((frame, index) => {
       const time = Math.max(0, offset + frame.time);
-      const [chlA, chlB, carotene] = frame.timbre;
       const set = (param, value, glide) => {
         if (index === 0 || frame.time <= from) param.setValueAtTime(value, Math.max(0, time));
         else param.setTargetAtTime(value, time, glide);
       };
 
-      set(node.pianoFilter.frequency, frame.cutoff * (0.7 + chlA * 0.6), 0.5);
-      set(node.stringsFilter.frequency, frame.stringCutoff * (0.8 + chlA * 0.4), 0.8);
-      set(node.pianoPan.pan, frame.pan, 0.6);
-      set(node.stringsPan.pan, -frame.pan * 0.5, 0.8);
-      set(node.pianoLevel.gain, 0.72 + chlB * 0.56, 0.5);
-      set(node.glassLevel.gain, 0.08 + carotene * 0.9, 0.5);
+      set(node.pianoFilter.frequency, frame.cutoff, 0.5);
+      set(node.stringsFilter.frequency, frame.stringCutoff * (0.75 + frame.chl * 0.5), 0.8);
+      set(node.airGain.gain, frame.breath, 0.6);
       set(node.pianoLevel.rev.gain, frame.wet, 0.7);
       set(node.pianoLevel.dry.gain, 1.05 - frame.wet * 0.55, 0.7);
       set(node.stringsLevel.rev.gain, 0.45 + frame.wet * 0.8, 0.9);
@@ -1230,6 +1285,8 @@ window.ScoreEngine = (() => {
     range,
     at,
     phaseOf,
+    stressIndex,
+    STRESS_LINE,
 
     playing: () => Boolean(live),
     analyser: () => analyser,
