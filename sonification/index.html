@@ -8,15 +8,13 @@
   <title>Plantune — Where does creation happen?</title>
   <meta name="claude:search" content="An interactive exhibition piece that turns tomato plant physiology data into an ambient piano score. Visitors answer one question at a time, choosing the pace, harmony, instruments and how each plant measurement becomes sound, then see the waveform with plain-language explanations of what changed and why. Scores can be saved to a personal page and browsed in a gallery. Styled after Dutch Design Week graphics: flat bold colour fields, huge geometric type cropped at the edges, a visible grid, black wayfinding labels and a pixel tomato drawn from data.">
 
-  <!-- 서체 (모두 SIL OFL): Unbounded(영문 제목), Black Han Sans(한글 제목), IBM Plex Sans KR(본문), IBM Plex Mono(라벨) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/unbounded@5.3.1/500.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/unbounded@5.3.1/900.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/black-han-sans@5.3.1/400.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5.3.1/400.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr@5.3.1/500.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.3.2/400.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.3.2/500.css" />
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <!-- 서체 (모두 SIL OFL): 사이트에 직접 담아 첫 화면부터 바로 원하는 글꼴로 보여요 -->
+  <link rel="preload" href="./assets/type/IBMPlexSansKR-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./assets/type/IBMPlexSansKR-Medium.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./assets/type/BlackHanSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./assets/type/Unbounded-900.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./assets/type/IBMPlexMono-500.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./style.css?v=5" />
 </head>
 
 <body>
@@ -52,13 +50,13 @@
   <noscript>이 전시는 JavaScript를 켜야 체험할 수 있습니다.</noscript>
 
   <!-- 순서를 지켜 주세요. 뒤의 파일이 앞의 파일을 사용합니다. -->
-  <script src="./config.js?v=4"></script>
-  <script src="./data.js?v=4"></script>
-  <script src="./content.js?v=4"></script>
-  <script src="./engine.js?v=4"></script>
-  <script src="./store.js?v=4"></script>
-  <script src="./visuals.js?v=4"></script>
+  <script src="./config.js?v=5"></script>
+  <script src="./data.js?v=5"></script>
+  <script src="./content.js?v=5"></script>
+  <script src="./engine.js?v=5"></script>
+  <script src="./store.js?v=5"></script>
+  <script src="./visuals.js?v=5"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
