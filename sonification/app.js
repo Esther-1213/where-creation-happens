@@ -1571,11 +1571,72 @@ function showRules() {
     )]
   ];
 
+  // 누가 무엇을 정하나: 데이터 / 관객 / 작가 (소니피케이션의 투명성)
+  const NONE = `<span class="who-none">—</span>`;
+  const who = [
+    [t("음높이 · 음표 수", "Pitch · note count"),
+      t("광합성(잎이 일하는 힘)", "Photosynthesis (leaf work)"),
+      t("높이로 / 거꾸로 된 높이로 / 음표 밀도로", "As pitch / inverted pitch / note density"),
+      t("음역 범위", "Pitch range")],
+    [t("선율이 오르고 내리는 방향", "Melody going up or down"),
+      t("다음 날 광합성이 늘면 오르고, 줄면 내려가요", "Up if tomorrow's photosynthesis rises, down if it falls"),
+      t("선율이 머무는 높이 곡선(해석 선택)", "The height curve the melody rests on (your reading)"),
+      t("화음 구성음만 사용", "Chord tones only")],
+    [t("소리의 밝기 · 좌우 · 거리", "Brightness · left–right · distance"),
+      t("기공전도도(숨구멍이 열린 정도)", "Stomatal conductance (how open the pores are)"),
+      t("셋 중 하나", "One of the three"),
+      NONE],
+    [t("음이 끌리는 길이", "How long notes ring"),
+      t("줄기와 잎의 물", "Water in stems and leaves"),
+      t("쓰기 / 쓰지 않기", "Use / don't use"),
+      t("쓰지 않으면 고정 길이", "Fixed length if unused")],
+    [t("음색", "Timbre"),
+      t("색소 비율(엽록소 a·b, 카로티노이드)", "Pigment ratios (chlorophyll a, b, carotenoids)"),
+      t("섞기 / 섞지 않기", "Mix / don't mix"),
+      NONE],
+    [t("첼로의 세기", "Cello loudness"),
+      t("뿌리에 쓴 몫", "Share invested in roots"),
+      NONE,
+      t("이 연결은 작가 고정", "This link is fixed by the author")],
+    [t("속도", "Tempo"), NONE, t("60 / 72 / 86 BPM", "60 / 72 / 86 BPM"), NONE],
+    [t("화음 진행", "Chord progression"), NONE,
+      t("화음의 빛깔 3가지 중 하나", "One of three harmonic colours"),
+      t("빛깔마다 15개 화음을 작가가 씀", "15 chords per colour, written by the author")],
+    [t("주인공 악기", "Lead voice"), NONE, t("피아노 / 현악기 / 유리", "Piano / strings / glass"), NONE],
+    [t("세기의 큰 흐름", "Overall dynamics"), NONE,
+      t("해석(지키는 중 / 쉬어 가는 중 / 돌아오는 중)", "Your reading (protecting / pausing / returning)"),
+      t("구간은 날짜로 고정: D02–07 · D08–14", "Sections fixed by date: D02–07 · D08–14")],
+    [t("재지 않은 날", "Unmeasured days"),
+      t("앞뒤 측정값을 직선으로 이은 추정값", "Straight-line estimate between measured days"),
+      NONE, NONE],
+    [t("NPQ(빛을 열로 버리는 힘)", "NPQ (shedding light as heat)"),
+      t("기록과 해설에만 보여 주고, 소리에는 쓰지 않아요", "Shown in the record and notes only, not used in the sound"),
+      NONE, NONE]
+  ];
+
   $("#rulesContent").innerHTML = `
+    <section class="who">
+      <h3>${t("누가 무엇을 정하나", "Who decides what")}</h3>
+      <p>${t(
+        "소리의 각 요소가 데이터에서 오는지, 관객이 고르는지, 작가가 정했는지를 나눴어요. 데이터 칸은 같은 선택이면 언제나 같은 소리를 내요.",
+        "Each part of the sound, split by where it comes from: the data, your choice, or the author. Given the same choices, the data column always produces the same sound."
+      )}</p>
+      <div class="who-scroll">
+        <table>
+          <thead><tr>
+            <th scope="col">${t("소리", "Sound")}</th>
+            <th scope="col" class="w-data">${t("데이터가 정함", "Set by the data")}</th>
+            <th scope="col" class="w-you">${t("관객이 고름", "Chosen by you")}</th>
+            <th scope="col" class="w-author">${t("작가가 정함", "Set by the author")}</th>
+          </tr></thead>
+          <tbody>${who.map(([k, d, y, a]) => `<tr><th scope="row">${k}</th><td>${d}</td><td>${y}</td><td>${a}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    </section>
     <dl class="rules">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
     <p class="hint">
       <a href="${PLANT_DATA.source}" target="_blank" rel="noopener">Van Wittenberghe et al., PHOTOFLUX · Zenodo 12800065</a> · doi:10.1111/nph.20253<br>
-      Salamander Grand Piano — Alexander Holm, CC BY 3.0 · ${t("서체", "Fonts")}: Gowun Batang, IBM Plex Sans KR (OFL), P052 (URW)
+      Salamander Grand Piano — Alexander Holm, CC BY 3.0 · ${t("서체", "Fonts")}: Unbounded, Black Han Sans, IBM Plex Sans KR, IBM Plex Mono (OFL)
     </p>`;
   $("#rules").showModal();
 }
