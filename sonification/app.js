@@ -156,6 +156,7 @@ function stopAudio() {
   state.audio = null;
   Visuals.setMood("calm");
   document.querySelectorAll(".record .now").forEach(el => el.classList.remove("now"));
+  if (window.Notation) Notation.markBar(-1);
   requestAnimationFrame(() => { if ($("#scope") && !scopeRaf) drawScope(); });
   document.querySelectorAll("[data-playing]").forEach(el => el.removeAttribute("data-playing"));
   document.querySelectorAll(".play-main").forEach(el => (el.textContent = "▶ " + t("듣기", "Play")));
@@ -218,9 +219,16 @@ async function playFull(config) {
   document.querySelectorAll(".play-main").forEach(el => (el.textContent = "■ " + t("멈추기", "Stop")));
 
   try {
-    const cached = state.render[configKey(config)];
-    if (cached && cached.buffer) await E.playBuffer(cached.buffer);
-    else await E.play(config);
+    // 실시간으로 수백 개의 소리를 만들면 노트북에 따라 지직거릴 수 있어서,
+    // 미리 완성해 둔 음원(오프라인 렌더)을 틀어요. 아직 없으면 잠깐 준비해요.
+    let cached = state.render[configKey(config)];
+    if (!(cached && cached.buffer)) {
+      document.querySelectorAll(".play-main").forEach(el => (el.textContent = t("준비 중…", "Preparing…")));
+      cached = await ensureRender(config);
+      if (state.audio !== key) return;
+      document.querySelectorAll(".play-main").forEach(el => (el.textContent = "■ " + t("멈추기", "Stop")));
+    }
+    await E.playBuffer(cached.buffer);
 
     const { duration } = E.timing(config);
     let lastDay = -1;
@@ -749,6 +757,7 @@ function livePanel(config) {
 
 function updateLive(config, day) {
   const g = E.normalize(config).group;
+  if (state.audio && String(state.audio).startsWith("full:")) Notation.markBar(day);
   const d = $("#liveDay");
   if (!d) return;
   d.textContent = `D${String(day).padStart(2, "0")} · ${tx(C.PHASES[E.phaseOf(day, g)].name)}`;
@@ -1323,8 +1332,46 @@ function scorePanel(config, { title, sub }) {
       <button type="button" class="secondary" id="download" ${r && r.buffer ? "" : "disabled"}>${t("음악 파일로 저장", "Save music file")}</button>
     </div>
     ${explain(config, r && r.analysis)}
+    ${staffSection(config, title)}
     ${recordTable(E.normalize(config).group)}
   `;
+}
+
+/* ── 오선지 악보 ── */
+function staffSection(config, title) {
+  return `
+    <section class="staff" id="staff" data-title="${esc(title || "")}">
+      <div class="staff-head">
+        <h3>${t("오선지 악보", "Sheet music")}</h3>
+        <button type="button" class="secondary" id="printStaff">${t("악보 인쇄하기", "Print the score")}</button>
+      </div>
+      <p class="q-help">${t(
+        "한 마디가 하루예요. 위에서부터 선율 · 피아노 · 저음(첼로). 마디 위 글자는 그날의 화음이에요. 재생하면 지금 마디에 연두색 띠가 지나가요.",
+        "One bar is one day. From the top: melody · piano · bass (cello). Letters above the bars are that day's chords. During playback a lime band marks the current bar."
+      )}</p>
+      <div class="staff-paper" id="staffPaper" aria-label="${t("오선지 악보", "Sheet music")}"><p class="dim">${t("악보를 그리는 중…", "Drawing the score…")}</p></div>
+      <p class="staff-note">${t(
+        "악보는 8분음표 단위로 정리했어요. 실제 소리에는 사람이 연주하듯 아주 작은 박자 흔들림과 유리음 반짝임, 숨소리가 더 들어 있어요.",
+        "Notes are rounded to eighth notes. The audio also has tiny human timing shifts, glass glints and breath that aren't written here."
+      )}</p>
+    </section>`;
+}
+
+let staffKey = null;
+async function drawStaff(config) {
+  const el = $("#staffPaper");
+  if (!el) return;
+  const perLine = matchMedia("(max-width: 700px)").matches ? 3 : 5;
+  const key = configKey(config) + perLine + lang;
+  if (staffKey === key && el.querySelector("svg")) return;
+  staffKey = key;
+  try {
+    const title = ($("#staff") && $("#staff").dataset.title) || "Plantune";
+    await Notation.render(el, E.build(E.normalize(config)), { perLine, title });
+  } catch {
+    staffKey = null;
+    el.innerHTML = `<p class="dim">${t("악보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", "Couldn't load the score. Check your connection.")}</p>`;
+  }
 }
 
 function resultView() {
@@ -1719,6 +1766,7 @@ function render() {
   app.dataset.view = state.view;
   app.innerHTML = views[state.view]();
   bind();
+  if ($("#staffPaper")) drawStaff(currentScoreConfig());
   if ($("#scope")) requestAnimationFrame(drawScope);
   Visuals.setScene(state.view);
   const shown = state.view === "page" && state.record && state.record.config ? E.normalize(state.record.config).group
@@ -1757,6 +1805,8 @@ function refreshScore(config) {
     ["#download", "#download2"].forEach(sel => { const b = $(sel); if (b) b.disabled = false; });
   }
 }
+
+matchMedia("(max-width: 700px)").addEventListener("change", () => { if ($("#staffPaper")) drawStaff(currentScoreConfig()); });
 
 function currentScoreConfig() {
   return state.view === "page" && state.record ? E.normalize(state.record.config) : state.config;
@@ -1856,6 +1906,34 @@ function bind() {
     if (compareOn) {
       ensureRender({ ...config, group: "control" }).then(() => refreshScore(config));
     }
+  });
+
+  onClick("#printStaff", () => {
+    const paper = $("#staffPaper svg");
+    if (!paper) return;
+    const c = E.normalize(currentScoreConfig());
+    const sheet = document.createElement("div");
+    sheet.id = "printSheet";
+    const who = state.view === "page" && state.record ? state.record.nickname : state.nickname;
+    sheet.innerHTML = `
+      <header><b>PLANTUNE</b><span>${esc(who ? t(`${who}님의 악보`, `${who}'s score`) : t("나의 악보", "My score"))} · ${new Date().toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB")}</span></header>
+      <p class="ps-sub">${esc(tx(C.GROUPS[c.group].short))} · ${esc(optionLabel("photo", c.photo))} · ${esc(optionLabel("cond", c.cond))} · ${esc(optionLabel("mode", c.mode))} · ${esc(optionLabel("lead", c.lead))} · ${esc(optionLabel("story", c.story))}</p>`;
+    const clone = paper.cloneNode(true);
+    clone.querySelectorAll(".now-band").forEach(n => n.remove());
+    clone.querySelectorAll(".now-bar").forEach(n => n.classList.remove("now-bar"));
+    clone.removeAttribute("style");          // abcjs 반응형 svg는 absolute라 인쇄 흐름에서 빼요
+    clone.removeAttribute("height");
+    clone.setAttribute("width", "100%");
+    sheet.appendChild(clone);
+    const foot = document.createElement("footer");
+    foot.textContent = t("한 마디 = 하루 · 데이터: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)", "One bar = one day · Data: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)");
+    sheet.appendChild(foot);
+    document.body.appendChild(sheet);
+    document.body.classList.add("print-staff");
+    const done = () => { document.body.classList.remove("print-staff"); sheet.remove(); removeEventListener("afterprint", done); };
+    addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1500);
   });
 
   onClick("#keepMine", () => {
