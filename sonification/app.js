@@ -1526,8 +1526,8 @@ function savedBlock() {
   return `
     <h3>${t("저장했어요", "Saved")}</h3>
     <p class="q-help">${t(
-      "휴대폰으로 QR을 찍으면 내 악보 페이지가 열려요. 거기서 음악을 파일로 저장하고, '내 악보함'에 담아 두면 언제든 다시 들을 수 있어요.",
-      "Scan the QR with your phone to open your score page. Save the music as a file there, and keep it in 'My scores' to hear it any time."
+      "휴대폰으로 QR을 찍으면 '나의 연구일지'가 열려요. 가설과 결론, 14일 관찰 기록, 곡과 악보가 한 장에 담겨 있고, 음악 파일 저장과 PDF 인쇄도 돼요.",
+      "Scan the QR with your phone to open 'My research journal': hypothesis and conclusion, the 14-day log, the piece and its score in one page, with music download and PDF print."
     )}</p>
     <div class="share">
       <div class="qr" id="qr" aria-label="QR">${qrSvg(s.link)}</div>
@@ -1571,42 +1571,121 @@ function pageView() {
       <p class="q-help">${t("링크가 잘렸거나 운영자가 숨긴 악보일 수 있어요.", "The link may be cut off, or the score was hidden.")}</p>
       <div class="actions"><a class="primary as-btn" href="#">${t("나도 만들어 보기", "Make my own")}</a></div></div>`;
   }
+  return journalView(rec);
+}
+
+/* ── 나의 연구일지 (QR로 가져가는 페이지) ── */
+function journalView(rec) {
   const c = E.normalize(rec.config);
-  const who = rec.nickname ? t(`${rec.nickname}님의 악보`, `${rec.nickname}'s score`) : t("이름 없는 관객의 악보", "A visitor's score");
-  const when = rec.createdAt ? new Date(rec.createdAt).toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB") : "";
-  return win({
-    cls: "result",
-    tabs: [
-      `<button type="button" data-jump=".score-head">${ICON.sound} ${t("악보", "Score")}</button>`,
-      `<button type="button" data-jump=".explain-result">${t("해설", "Notes")}</button>`
-    ],
-    active: 0,
-    meta: [`SCORE<br><b>${esc(who)}</b>`, `DATE<br><b>${esc(when || "—")}</b>`],
-    body: `
-      ${scorePanel(c, { title: storyTitle(c), sub: esc(who) + (when ? " · " + esc(when) : "") })}
-      <section class="card">
-        <h3>${t("이 사람이 정한 규칙", "The rules chosen")}</h3>
-        ${receipt(c)}
-        ${rec.before !== null && rec.before !== undefined ? `<p class="shift">${t("창작에서 중요한 것", "What matters in creating")}: ${esc(tx(C.VOTE[rec.before].label))}${rec.after !== null && rec.after !== undefined ? " → " + esc(tx(C.VOTE[rec.after].label)) : ""}</p>` : ""}
-      </section>
-      <section class="card keep">
-        <h3>${t("내 악보함에 담기", "Keep it in My scores")}</h3>
-        <p class="q-help">${t(
-          "지금 보고 있는 기기에 이 악보를 담아 둬요. 이름이나 연락처는 받지 않고, 악보 링크만 이 기기에 저장돼요. 휴대폰에서 담아 두면 '내 악보함'에서 언제든 다시 열 수 있어요.",
-          "Keeps this score on the device you're using. No name or contact details are collected; only the score link is stored here. Keep it on your phone and reopen it any time from 'My scores'."
-        )}</p>
-        <div class="actions">
-          ${Store.inShelf(rec)
-            ? `<a class="secondary big as-btn" href="#mine">${t("담았어요 · 내 악보함 열기", "Kept · Open My scores")}</a>`
-            : `<button type="button" class="primary big" id="keepMine">${t("내 악보함에 담기", "Keep in My scores")}</button>`}
-          <button type="button" class="secondary big" id="download2" ${state.render[configKey(c)] && state.render[configKey(c)].buffer ? "" : "disabled"}>${t("음악 파일로 저장", "Save music file")}</button>
-        </div>
-      </section>
+  const g = C.GROUPS[c.group];
+  const name = rec.nickname || t("이름 없는 연구자", "Unnamed researcher");
+  const when = rec.createdAt ? new Date(rec.createdAt) : null;
+  const date = when ? when.toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  const code = (rec.id && !String(rec.id).startsWith("l") ? String(rec.id) : Store.encode(rec)).replace(/[^0-9a-z]/gi, "").slice(0, 7).toUpperCase();
+  const title = storyTitle(c);
+  const r = state.render[configKey(c)];
+  const { duration } = E.timing(c);
+  const pts = PLANT_DATA.groups[c.group];
+  const d0 = pts[0];
+  const score = E.build(c);
+  const has = v => v !== null && v !== undefined && C.VOTE[v];
+  const vote = v => has(v) ? `<b>${esc(tx(C.VOTE[v].label))}</b><span>${esc(tx(C.VOTE[v].detail))}</span>` : `<b>—</b><span>${t("답하지 않음", "Not answered")}</span>`;
+  const changed = has(rec.before) && has(rec.after) && rec.before !== rec.after;
+
+  // 14일 관찰 띠
+  const strip = Array.from({ length: 15 }, (_, d) => {
+    const ph = E.phaseOf(d, c.group);
+    const ev = C.EVENTS[c.group][d];
+    const measured = PLANT_DATA.days.includes(d);
+    return `<li class="ph-${ph} ${measured ? "m" : ""}" title="${esc(tx(C.PHASES[ph].name))}">
+      <b>${String(d).padStart(2, "0")}</b>
+      <span class="j-chord">${esc(score.chords[d])}</span>
+      ${ev ? `<em>${esc(tx(ev))}</em>` : ""}
+    </li>`;
+  }).join("");
+
+  const specimen = [0, 7, 14].map(d => {
+    const { point, measured } = estimateAt(c.group, d);
+    return `<figure><div>${pixelPlant(point, d0, !measured)}</div><figcaption>D${String(d).padStart(2, "0")} · ${esc(tx(C.PHASES[E.phaseOf(d, c.group)].name))}</figcaption></figure>`;
+  }).join("");
+
+  return `
+  <article class="journal" aria-label="${t("나의 연구일지", "My research journal")}">
+    <header class="j-head">
+      <div class="j-mast"><b>PLANTUNE</b><span>${t("연구일지", "Research journal")} · No. ${esc(code)}</span></div>
+      <h1 class="j-title">${esc(title)}</h1>
+      <dl class="j-meta">
+        <div><dt>${t("연구자", "Researcher")}</dt><dd>${esc(name)}</dd></div>
+        <div><dt>${t("날짜", "Date")}</dt><dd>${esc(date)}</dd></div>
+        <div><dt>${t("표본", "Specimen")}</dt><dd>${esc(tx(g.short))}</dd></div>
+        <div><dt>${t("관찰 기간", "Period")}</dt><dd>${t("14일 · 15마디", "14 days · 15 bars")}</dd></div>
+      </dl>
+    </header>
+
+    <section class="j-sec j-question">
+      <h2><span>01</span>${t("연구 질문", "Research question")}</h2>
+      <p class="j-big">${t("창작은 어디에서 일어날까?", "Where does creation happen?")}</p>
+      <div class="j-hyp">
+        <div><small>${t("체험 전 · 가설", "Before · hypothesis")}</small>${vote(rec.before)}</div>
+        <span class="j-arrow" aria-hidden="true">→</span>
+        <div class="${changed ? "changed" : ""}"><small>${t("체험 후 · 결론", "After · conclusion")}</small>${vote(rec.after)}</div>
+      </div>
+      ${changed ? `<p class="j-note">${t("체험하는 동안 생각이 바뀌었어요.", "Your view changed along the way.")}</p>` : has(rec.before) && has(rec.after) ? `<p class="j-note">${t("체험 뒤에도 생각이 그대로였어요.", "Your view held after the experience.")}</p>` : ""}
+    </section>
+
+    <section class="j-sec">
+      <h2><span>02</span>${t("관찰 대상", "Specimen")}</h2>
+      <p>${esc(tx(g.label))}. ${esc(tx(g.story))}</p>
+      <div class="j-specimen">${specimen}</div>
+    </section>
+
+    <section class="j-sec">
+      <h2><span>03</span>${t("실험 조건 · 내가 정한 규칙", "Conditions · the rules I chose")}</h2>
+      ${receipt(c)}
+    </section>
+
+    <section class="j-sec">
+      <h2><span>04</span>${t("관찰 기록 · 14일", "Observation log · 14 days")}</h2>
+      <ol class="j-strip">${strip}</ol>
+      <p class="j-legend"><i class="ph-start"></i>${t("처음", "Start")} <i class="ph-stress"></i>${t("힘든 시기", "Hard days")} <i class="ph-recovery"></i>${t("회복기", "Recovery")} · ${t("굵은 날짜 = 실제로 잰 날, 칸 안 글자 = 그날의 화음", "Bold = measured day, text = that day's chord")}</p>
+      ${explain(c, r && r.analysis)}
+    </section>
+
+    <section class="j-sec">
+      <h2><span>05</span>${t("결과 · 토마토가 남긴 곡", "Result · the piece the tomato left")}</h2>
+      <div class="player">
+        <button type="button" class="primary big play-main" id="playFull">▶ ${t("듣기", "Play")}</button>
+        <span class="ptime" id="ptime">0:00 / ${fmt(duration)}</span>
+        <span class="pday" id="pday"></span>
+        <label class="vol">${t("음량", "Volume")}
+          <input id="volume" type="range" min="-30" max="0" value="-6">
+        </label>
+      </div>
+      ${livePanel(c)}
+      ${waveform(c, false)}
+      ${staffSection(c, `${name} · ${title}`)}
+    </section>
+
+    <section class="j-sec j-keep">
+      <h2><span>06</span>${t("보관하기", "Keep it")}</h2>
       <div class="actions">
-        <a class="primary big as-btn" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
-        <a class="secondary big as-btn" href="#gallery">${t("갤러리", "Gallery")}</a>
-      </div>`
-  });
+        ${Store.inShelf(rec)
+          ? `<a class="secondary big as-btn" href="#mine">${t("담았어요 · 내 악보함 열기", "Kept · Open My scores")}</a>`
+          : `<button type="button" class="primary big" id="keepMine">${t("내 악보함에 담기", "Keep in My scores")}</button>`}
+        <button type="button" class="secondary big" id="download2" ${r && r.buffer ? "" : "disabled"}>${t("음악 파일로 저장", "Save music file")}</button>
+        <button type="button" class="secondary big" id="printJournal">${t("일지 인쇄 · PDF로 저장", "Print · save as PDF")}</button>
+      </div>
+      <p class="q-help">${t(
+        "'내 악보함에 담기'는 이 기기에 링크만 저장해요. 이름이나 연락처는 받지 않아요. 같은 링크는 언제 열어도 같은 곡을 연주해요.",
+        "'Keep' stores only the link on this device; no name or contact details are collected. The same link always plays the same piece."
+      )}</p>
+    </section>
+
+    <footer class="j-foot">
+      <span>${t("데이터", "Data")}: Van Wittenberghe et al., PHOTOFLUX · Zenodo 12800065</span>
+      <a class="as-link" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
+    </footer>
+  </article>`;
 }
 
 
@@ -2003,6 +2082,14 @@ function bind() {
     if (compareOn) {
       ensureRender({ ...config, group: "control" }).then(() => refreshScore(config));
     }
+  });
+
+  onClick("#printJournal", () => {
+    document.body.classList.add("print-journal");
+    const done = () => { document.body.classList.remove("print-journal"); removeEventListener("afterprint", done); };
+    addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1500);
   });
 
   onClick("#printStaff", () => {
