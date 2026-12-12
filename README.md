@@ -7,7 +7,7 @@
 - 사이트: `sonification/` (정적 파일, 빌드 없음)
 - 배포: `main`에 머지되면 GitHub Actions가 GitHub Pages로 자동 배포 (`.github/workflows/pages.yml`)
   - 처음 한 번: 저장소 **Settings → Pages → Source: GitHub Actions** 선택
-- 응답·내 페이지·갤러리 저장: 구글 시트 + Apps Script → [docs/SETUP-google-sheet.md](docs/SETUP-google-sheet.md)
+- 저장: 서버 없이 각 기기와 연구일지 링크(QR) 안에 기록이 담김
   - 연결 전에는 이 기기(브라우저)에만 저장되고, 내 페이지 링크에 선택이 담깁니다.
 
 ## 로컬에서 보기
@@ -16,11 +16,11 @@
 ## 파일
 | 파일 | 역할 |
 |---|---|
-| `config.js` | 운영 설정 (구글 시트 주소) |
+| `config.js` | 운영 설정 |
 | `content.js` | 질문·선택지·쉬운 용어 설명 (한/영) |
 | `engine.js` | 작곡 규칙 + Web Audio 엔진 + 파형 분석 (외부 라이브러리 없음, 생성형 AI 없음) |
 | `app.js` | 화면 흐름: 첫 화면 → 질문 11개 → 나의 악보 → 저장 → 내 페이지 / 갤러리 |
-| `store.js` | 구글 시트 저장·불러오기, 연결 실패 시 기기 저장 |
+| `store.js` | 기기 저장, 링크 코드(QR) 만들기·읽기, 내 악보함 |
 | `visuals.js` | 픽셀 토마토와 데이터 오버레이, 재생 중 시기별 화면 색 |
 | `data.js` | Zenodo 12800065 토마토 생리 데이터 집계값 |
 
