@@ -3,7 +3,7 @@
  *
  * 화면: 첫 화면 → 질문을 하나씩 → 나의 악보(파형과 해설) → 저장 → 내 페이지 / 갤러리
  * 주소: #gallery  갤러리
- *       #p=ID     저장된 내 페이지 (구글 시트)
+ *       #p=ID     저장된 내 페이지 (서버 연결 시, 현재 미사용)
  *       #s=…      링크에 담긴 내 페이지 (서버 없이)
  */
 
@@ -197,7 +197,7 @@ async function preview(key, value, button) {
   } catch (error) {
     if (String(error).includes("cancelled")) return;
     stopAudio();
-    toast(t("소리를 재생하지 못했어요. 다시 눌러 주세요.", "Couldn't play. Please tap again."));
+    toast(t("재생하지 못했습니다. 다시 눌러 주세요.", "Couldn't play. Please tap again."));
     console.error(error);
   }
 }
@@ -236,7 +236,7 @@ async function playFull(config) {
   } catch (error) {
     if (String(error).includes("cancelled")) return;
     stopAudio();
-    toast(t("소리를 재생하지 못했어요. 다시 눌러 주세요.", "Couldn't play. Please tap again."));
+    toast(t("재생하지 못했습니다. 다시 눌러 주세요.", "Couldn't play. Please tap again."));
     console.error(error);
   }
 }
@@ -337,7 +337,7 @@ function livePanelControls(config) {
   };
   return `
     <section class="live-ctl" aria-label="${t("실시간으로 바꿔 보기", "Change it live")}">
-      <p class="lc-head"><b>${t("실시간으로 바꿔 보기", "Change it live")}</b> ${t("듣는 중에 눌러 보세요. 다음 마디부터 새 규칙으로 이어져요.", "Tap while listening; the next bar follows the new rule.")}</p>
+      <p class="lc-head"><b>${t("실시간으로 바꿔 보기", "Change it live")}</b> ${t("듣는 중에 바꾸면 다음 마디부터 적용됩니다.", "Tap while listening; the next bar follows the new rule.")}</p>
       ${group("harmony", t("화음의 흐름", "Harmony moves by"))}
       ${group("mode", t("화음의 빛깔", "Harmony colour"))}
       ${group("story", t("나의 해석", "My reading"))}
@@ -476,7 +476,7 @@ function homeView() {
       <h1 class="brand" aria-label="PLANTUNE"><span>PLAN</span><span><em>T</em>UNE</span></h1>
       <p class="hero-q">Where does<br>creation happen?</p>
       <p class="sr-only">${t(
-        "뒤의 픽셀 그림은 가뭄을 겪은 토마토예요. 다섯 측정일이 다섯 잎이고, 잎의 크기와 숫자는 그날 잎이 일한 힘이에요.",
+        "뒤의 픽셀 그림은 가뭄을 겪은 토마토. 잎 다섯 장이 측정한 다섯 날이고, 잎의 크기가 그날 광합성의 크기다.",
         "The pixel drawing is the drought tomato: five measured days as five leaves, sized by how hard the leaf worked."
       )}</p>
 
@@ -493,7 +493,7 @@ function homeView() {
         ],
         body: `
           <p class="lede">${t(
-            "토마토 한 그루의 14일이 음악이 됩니다. 어떻게 들릴지는 당신이 정해요.",
+            "토마토 한 그루의 14일을 음악으로 옮깁니다. 어떻게 옮길지는 직접 정합니다.",
             "Fourteen days of a tomato plant become music. You decide how it sounds."
           )}</p>
           <div class="actions">
@@ -591,8 +591,8 @@ function flowView() {
         ${termCard("photo")}
         ${recordTable(g)}
         <p class="note">${t(
-          "점은 실제로 잰 날(d0·2·4·7·14)의 평균이에요. 그 사이의 날은 재지 않았어요. 숫자는 식물의 감정을 말해 주지 않아요. 이야기는 마지막에 당신이 붙이게 돼요.",
-          "Dots are averages from the days actually measured (d0, 2, 4, 7, 14); days in between were not measured. The numbers don't reveal feelings — you'll add the story at the end."
+          "점은 실제로 잰 날(D00, 02, 04, 07, 14)의 평균. 그 사이의 날은 재지 않았다. 숫자는 식물의 감정이 아니라 생리 반응이다. 이야기는 마지막에 직접 붙인다.",
+          "Dots are averages from the days actually measured (d0, 2, 4, 7, 14); days in between were not measured. The numbers are not feelings. You add the story at the end."
         )}</p>
       </div>`;
   }
@@ -607,7 +607,7 @@ function flowView() {
         previewable: true
       })).join("")}</div>
       <p class="hint">${t(
-        "♪ 들어보기: 지금까지 고른 규칙에 이 선택만 바꿔서 몇 초 들려줘요.",
+        "♪ 지금까지 고른 규칙에서 이 선택만 바꿔 몇 초 들려줍니다.",
         "♪ Listen plays a few seconds with your rules so far and only this choice changed."
       )}</p>`;
   }
@@ -666,7 +666,7 @@ function physiology(group, day) {
 
   if (day <= 1) {
     lines.push(t(
-      `세 토마토가 같은 출발점에서 시작해요. 잎이 일하는 힘 ${d0.photo.mean.toFixed(2)}, 숨구멍 ${d0.cond.mean.toFixed(3)}, 줄기와 잎의 물 ${(d0.water.mean * 100).toFixed(1)}%.`,
+      `세 토마토의 출발점은 같다. 잎이 일하는 힘 ${d0.photo.mean.toFixed(2)}, 숨구멍 ${d0.cond.mean.toFixed(3)}, 줄기와 잎의 물 ${(d0.water.mean * 100).toFixed(1)}%.`,
       `All three tomatoes start from the same point: leaf work ${d0.photo.mean.toFixed(2)}, pores ${d0.cond.mean.toFixed(3)}, shoot water ${(d0.water.mean * 100).toFixed(1)}%.`
     ));
     lines.push(tx(C.CAUSE[group]));
@@ -679,52 +679,52 @@ function physiology(group, day) {
 
     if (group !== "control") lines.push(tx(C.CAUSE[group]));
     if (condP < 90) lines.push(t(
-      `숨구멍이 처음의 ${condP}%만 열려 있어요. 물은 덜 새지만, 광합성에 필요한 이산화탄소도 덜 들어와요.`,
+      `숨구멍은 처음의 ${condP}%만 열려 있다. 물은 덜 새지만 이산화탄소도 덜 들어온다.`,
       `The pores are only ${condP}% as open as day 0. Less water escapes, but less carbon dioxide gets in.`
     ));
     else if (condP > 110) lines.push(t(
-      `숨구멍이 처음보다 더 열려 있어요(${condP}%). 공기가 잘 드나드는 날이에요.`,
+      `숨구멍이 처음보다 더 열려 있다(${condP}%).`,
       `The pores are more open than on day 0 (${condP}%); air moves freely.`
     ));
     if (photoP < 92) lines.push(t(
-      `그래서 잎이 일하는 힘(광합성)이 처음의 ${photoP}%로 줄었어요.`,
+      `그래서 광합성은 처음의 ${photoP}%로 줄었다.`,
       `So leaf work (photosynthesis) has fallen to ${photoP}% of day 0.`
     ));
     else if (photoP > 108) lines.push(t(
-      `잎이 처음보다 더 활발하게 일하고 있어요(${photoP}%).`,
+      `광합성은 처음보다 높다(${photoP}%).`,
       `The leaf is working harder than on day 0 (${photoP}%).`
     ));
     if (npqX > 1.2) lines.push(t(
-      `다 쓰지 못한 햇빛을 열로 흘려보내는 보호 반응(NPQ)이 처음의 ${npqX.toFixed(1)}배로 세졌어요. 잎이 빛에 다치지 않으려는 거예요.`,
+      `쓰지 못한 빛을 열로 흘려보내는 보호 반응(NPQ)은 처음의 ${npqX.toFixed(1)}배. 빛에 다치지 않으려는 반응이다.`,
       `The safety valve that sheds unused light as heat (NPQ) is ${npqX.toFixed(1)}× stronger than on day 0, protecting the leaf from light damage.`
     ));
     if (pigP < 85) lines.push(t(
-      `잎의 색소(엽록소) 총량이 처음의 ${pigP}%예요. 잎이 옅어지고 있어요.`,
+      `엽록소 총량은 처음의 ${pigP}%. 잎이 옅어지는 중이다.`,
       `Total leaf pigment (chlorophyll) is ${pigP}% of day 0; the leaf is paling.`
     ));
     if (waterD < -2) lines.push(t(
-      `줄기와 잎의 물이 처음보다 ${Math.abs(waterD).toFixed(1)}%p 줄었어요.`,
+      `줄기와 잎의 물은 처음보다 ${Math.abs(waterD).toFixed(1)}%p 적다.`,
       `Shoot water is down ${Math.abs(waterD).toFixed(1)} points from day 0.`
     ));
   } else if (group === "control") {
     lines.push(t(
-      `평소처럼 돌본 토마토는 14일째 잎이 일하는 힘이 ${d14.photo.mean.toFixed(2)}예요. 잎이 나이 들며 조금씩 느려지는 자연스러운 변화예요.`,
-      `The normally cared-for tomato reaches leaf work ${d14.photo.mean.toFixed(2)} by day 14 — the natural slowing of ageing leaves.`
+      `평소처럼 돌본 토마토도 14일째 광합성이 ${d14.photo.mean.toFixed(2)}로 내려왔다. 잎이 나이 들며 느려지는 변화다.`,
+      `The normally cared-for tomato reaches leaf work ${d14.photo.mean.toFixed(2)} by day 14, as ageing leaves slow down.`
     ));
   } else {
     lines.push(group === "drought"
       ? t("7일째에 다시 물을 받았어요.", "On day 7 the plant was watered again.")
       : t("7일째에 질소를 다시 받았어요.", "On day 7 nitrogen was restored."));
     lines.push(t(
-      `숨구멍이 다시 열려 14일째엔 7일째의 ${pct(d7.cond.mean, d14.cond.mean)}%가 되었고, 잎이 일하는 힘도 ${d7.photo.mean.toFixed(2)} → ${d14.photo.mean.toFixed(2)}로 돌아왔어요.`,
+      `숨구멍이 다시 열려 14일째엔 7일째의 ${pct(d7.cond.mean, d14.cond.mean)}%. 광합성도 ${d7.photo.mean.toFixed(2)}에서 ${d14.photo.mean.toFixed(2)}로 돌아왔다.`,
       `The pores reopened to ${pct(d7.cond.mean, d14.cond.mean)}% of their day-7 level, and leaf work came back from ${d7.photo.mean.toFixed(2)} to ${d14.photo.mean.toFixed(2)}.`
     ));
     lines.push(t(
-      `빛을 열로 버리던 보호 반응(NPQ)도 ${d7.npq.mean.toFixed(2)} → ${d14.npq.mean.toFixed(2)}로 내려왔어요. 다시 빛을 일에 쓸 수 있게 된 거예요.`,
+      `NPQ도 ${d7.npq.mean.toFixed(2)}에서 ${d14.npq.mean.toFixed(2)}로 내려왔다. 빛을 다시 광합성에 쓴다는 뜻이다.`,
       `The heat-shedding safety valve (NPQ) eased from ${d7.npq.mean.toFixed(2)} to ${d14.npq.mean.toFixed(2)}: the leaf can put light to work again.`
     ));
     lines.push(t(
-      `하지만 처음과 똑같아지지는 않아요. 14일째 잎이 일하는 힘은 처음의 ${pct(d0.photo.mean, d14.photo.mean)}%예요.`,
+      `처음으로 완전히 돌아가지는 않았다. 14일째 광합성은 처음의 ${pct(d0.photo.mean, d14.photo.mean)}%.`,
       `But it doesn't return to where it began: on day 14 leaf work is ${pct(d0.photo.mean, d14.photo.mean)}% of day 0.`
     ));
   }
@@ -1107,18 +1107,18 @@ function recordTable(group) {
       <h3>${t(`${tx(C.GROUPS[group].short)} 토마토의 14일 기록`, `14-day record: ${tx(C.GROUPS[group].short)}`)}</h3>
       <div class="record-key">
         <p>${t(
-          "처음 잰 날(D00)을 100%로 놓았어요. <b>아이콘이 차오른 만큼</b>이 그날의 양이고, 100%를 넘으면 위쪽이 <span class=\"k-over\">주황</span>으로 표시돼요.",
+          "처음 잰 날(D00)이 100%. <b>아이콘이 차오른 만큼</b>이 그날의 양이고, 100%를 넘은 부분은 <span class=\"k-over\">주황</span>.",
           "Day 0 is 100%. <b>How full the icon is</b> shows that day's amount; above 100% the top turns <span class=\"k-over\">orange</span>."
         )}</p>
         <p>${t(
-          "맨 위 픽셀 토마토는 그날의 모습이에요. 잎 크기 = 잎이 일하는 힘, 잎 색 = 엽록소(옅어질수록 노래짐), 잎 끝이 처짐 = 줄기와 잎의 물이 줄어듦.",
+          "맨 위 픽셀 토마토는 그날의 모습. 잎 크기는 광합성, 잎 색은 엽록소, 처진 잎끝은 줄어든 물.",
           "The pixel tomato on top is that day's look: leaf size = leaf work, leaf colour = chlorophyll (paler = yellower), drooping tips = less water."
         )}</p>
         <p class="record-legend-key"><span class="k-m">${t("검정", "Black")}</span> ${t(
           "= 실제로 잰 날(D00·02·04·07·14). ",
           "= measured days (D00, 02, 04, 07, 14). "
         )}<span class="k-e">${t("회색 ≈", "Grey ≈")}</span> ${t(
-          "= 그 사이를 앞뒤 측정값으로 이어 추정한 날이에요. 음악도 이 흐름대로 이어져요. 날짜를 누르면 그날 토마토에게 일어난 일을 볼 수 있어요.",
+          "= 앞뒤 측정값을 이어 추정한 날. 음악도 이 값을 따른다. 날짜를 누르면 그날의 설명이 나온다.",
           "= in-between days estimated from the measurements on either side; the music follows the same line. Tap a day to read what happened."
         )}</p>
       </div>
@@ -1265,7 +1265,7 @@ function explain(config, analysis) {
   blocks.push({
     phase: "start",
     lines: [t(
-      `처음 이틀은 기준이 되는 소리예요. ${tx(C.GROUPS[c.group].short)} 토마토의 잎이 일하는 힘은 ${raw(0).photo.toFixed(2)}, 숨구멍은 ${raw(0).cond.toFixed(3)}에서 시작해요.`,
+      `처음 이틀은 기준이 되는 소리. ${tx(C.GROUPS[c.group].short)} 토마토는 광합성 ${raw(0).photo.toFixed(2)}, 숨구멍 ${raw(0).cond.toFixed(3)}에서 출발한다.`,
       `The first two days set the baseline. Leaf work starts at ${raw(0).photo.toFixed(2)}, pore opening at ${raw(0).cond.toFixed(3)}.`
     )]
   });
@@ -1289,7 +1289,7 @@ function explain(config, analysis) {
 
     if (c.photo === "density") {
       s.push(t(
-        `잎이 일하는 힘이 처음의 ${photoP}%로 줄자, 마디마다 음이 ${count0.toFixed(0)}개에서 ${countS.toFixed(0)}개로 줄고 쉼표가 늘었어요.`,
+        `광합성이 처음의 ${photoP}%로 줄자 마디당 음이 ${count0.toFixed(0)}개에서 ${countS.toFixed(0)}개로 줄고 쉼표가 늘었다.`,
         `As leaf work fell to ${photoP}% of day 0, notes per bar went from ${count0.toFixed(0)} to ${countS.toFixed(0)}, leaving more silence.`
       ));
     } else if (Math.abs(dPitch) >= 1) {
@@ -1301,29 +1301,29 @@ function explain(config, analysis) {
 
     if (c.cond === "filter") {
       s.push(t(
-        `숨구멍은 7일째 처음의 ${condP}%만 열려 있었어요. 그래서 소리의 밝기가 약 ${Math.max(0, dBright)}% 어두워졌어요. 파형의 색이 회녹색으로 바뀌는 곳이에요.`,
-        `By day 7 the pores were only ${condP}% as open as on day 0, so the sound grew about ${Math.max(0, dBright)}% darker — where the waveform turns grey-green.`
+        `7일째 숨구멍은 처음의 ${condP}%. 소리의 밝기가 약 ${Math.max(0, dBright)}% 어두워졌다. 파형 색이 바뀌는 구간이다.`,
+        `By day 7 the pores were only ${condP}% as open as on day 0, so the sound grew about ${Math.max(0, dBright)}% darker, where the waveform changes colour.`
       ));
     } else if (c.cond === "space") {
       s.push(t(
-        `숨구멍이 처음의 ${condP}%만 열리자, 공기가 드나드는 숨소리가 그만큼 잦아들었어요.`,
+        `숨구멍이 처음의 ${condP}%로 닫히자 숨소리도 그만큼 잦아들었다.`,
         `With the pores only ${condP}% as open as day 0, the breath of air in the sound faded with them.`
       ));
     } else {
       s.push(t(
-        `숨구멍이 처음의 ${condP}%만 열리자, 소리가 멀어지고 울림이 커졌어요.`,
+        `숨구멍이 처음의 ${condP}%로 닫히자 소리가 멀어지고 울림이 커졌다.`,
         `With the pores only ${condP}% as open as day 0, the sound moved away and the echo grew.`
       ));
     }
 
     if (c.story === "protect") {
       s.push(t(
-        `'자신을 지키는 중'이라는 당신의 해석 때문에 이 시기는 약 ${Math.max(1, Math.round(loud0 - loudS))}dB 작게 연주돼요.`,
+        `'자신을 지키는 중'으로 읽었기 때문에 이 시기는 약 ${Math.max(1, Math.round(loud0 - loudS))}dB 작게 연주된다.`,
         `Because you read it as 'protecting itself', this stretch plays about ${Math.max(1, Math.round(loud0 - loudS))} dB quieter.`
       ));
     } else if (c.story === "pause") {
       s.push(t(
-        "'잠시 쉬어 가는 중'이라는 해석 때문에 이 시기엔 음이 크게 줄고 쉼표가 자리를 채워요.",
+        "'잠시 쉬어 가는 중'으로 읽었기 때문에 이 시기엔 쉼표가 늘어난다.",
         "Because you read it as 'taking a pause', notes thin out and rests fill this stretch."
       ));
     }
@@ -1333,7 +1333,7 @@ function explain(config, analysis) {
   if (npqX > 1.1) {
     const glassAt = day => score.notes.filter(n => n.voice === "glass" && n.time >= f[day].time - 0.05 && n.time < f[day].time + score.bar - 0.05).length;
     s.push(t(
-      `남는 빛을 열로 버리는 힘(NPQ)이 처음의 ${npqX.toFixed(1)}배가 되자, 높은 유리음이 마디당 ${glassAt(0)}번에서 ${glassAt(stressDay)}번으로 촘촘하게 반짝였어요.`,
+      `NPQ가 처음의 ${npqX.toFixed(1)}배로 오르자 높은 유리음이 마디당 ${glassAt(0)}번에서 ${glassAt(stressDay)}번으로 잦아졌다.`,
       `As NPQ (shedding spare light as heat) rose to ${npqX.toFixed(1)}× day 0, the high glass glints went from ${glassAt(0)} to ${glassAt(stressDay)} per bar.`
     ));
   }
@@ -1344,34 +1344,34 @@ function explain(config, analysis) {
   const r = [];
   const photoR = pct(raw(stressDay).photo, raw(14).photo);
   r.push(c.group === "control" ? t(
-    `평소처럼 돌본 토마토도 7일째 이후 잎이 일하는 힘이 조금씩 줄었어요(14일째는 7일째의 ${photoR}%). 데이터가 그렇게 말하기 때문에, 이 곡에는 따로 '회복기'가 없어요.`,
+    `평소처럼 돌본 토마토도 7일째 이후 광합성이 줄었다(14일째는 7일째의 ${photoR}%). 데이터에 회복이 없으므로 이 곡에도 회복기가 없다.`,
     `Even the cared-for tomato's leaf work eased after day 7 (day 14 is ${photoR}% of day 7). The data says so, so this piece has no separate recovery.`
   ) : t(
-    `7일째부터 다시 돌보자, 14일째 잎이 일하는 힘은 7일째의 ${photoR}%가 되었어요.`,
+    `7일째부터 다시 돌보자 14일째 광합성은 7일째의 ${photoR}%가 되었다.`,
     `After care resumed on day 7, leaf work on day 14 reached ${photoR}% of day 7.`
   ));
   if (c.story === "return") {
     r.push(t(
-      "'다른 길로 돌아오는 중'이라는 해석 때문에, 선율은 처음 지나온 길이 아닌 더 높은 길로 올라가고 소리도 조금 더 커져요.",
+      "'다른 길로 돌아오는 중'으로 읽었기 때문에 선율은 처음보다 높은 길로 가고 소리도 조금 커진다.",
       "Because you read it as 'coming back another way', the melody climbs a higher path than before and grows a little louder."
     ));
   } else if (c.story === "protect") {
-    r.push(t("회복은 한 번에 오지 않아요. 소리도 조금씩 원래 크기를 되찾아요.", "Recovery doesn't come at once; the sound regains its size gradually."));
+    r.push(t("소리는 원래 크기를 조금씩 되찾는다.", "Recovery doesn't come at once; the sound regains its size gradually."));
   } else {
-    r.push(t("쉬었던 자리에 음이 다시 채워지며 움직임이 돌아와요.", "Notes return to the rests and movement comes back."));
+    r.push(t("비어 있던 자리에 음이 다시 들어온다.", "Notes return to the rests and movement comes back."));
   }
   r.push(t(
-    `곡은 ${score.chords[14]} 화음에서 열린 채로 끝나요. 회복을 '해피엔딩'으로 단정하지 않으려는 작가의 규칙이에요.`,
-    `The piece ends open on ${score.chords[14]} — the author's rule not to declare recovery a happy ending.`
+    `곡은 ${score.chords[14]}에서 닫히지 않고 끝난다. 회복을 결말로 단정하지 않는 작가의 규칙이다.`,
+    `The piece ends open on ${score.chords[14]}. The author's rule: recovery is not declared a happy ending.`
   ));
   blocks.push({ phase: "recovery", lines: r });
 
   const meaning = c.group === "control" ? t(
-    "평소처럼 돌본 토마토도 날마다 조금씩 달라져요. 그 작은 흔들림이 이 곡의 움직임이에요. 다른 두 토마토를 골라 같은 규칙으로 들어 보면, 스트레스가 소리를 얼마나 바꾸는지 비교할 수 있어요.",
+    "평소처럼 돌본 토마토도 날마다 조금씩 달라진다. 같은 규칙으로 다른 두 토마토를 들어 보면 스트레스가 소리를 얼마나 바꾸는지 비교할 수 있다.",
     "Even a tomato cared for as usual changes a little every day; those small shifts are this piece's movement. Try the other two plants with the same rules to hear how much stress changes the sound."
   ) : t(
-    `소리가 바뀐 이유는 식물이 슬퍼서가 아니라, 물과 양분이 부족할 때 잎이 실제로 일을 줄이고 숨구멍을 닫았기 때문이에요. 그 변화를 '${optionLabel("photo", c.photo)}', '${optionLabel("cond", c.cond)}'(으)로 듣기로 한 건 당신의 선택이고, 그래서 이 곡은 당신의 작품이에요.`,
-    `The sound changed not because the plant was sad, but because its leaves really did slow down and close their pores. Hearing that ${optionLabel("photo", c.photo).toLowerCase()} and ${optionLabel("cond", c.cond).toLowerCase()} was your choice — which is why this piece is yours.`
+    `소리가 바뀐 것은 식물이 슬퍼서가 아니다. 물과 양분이 모자라 잎이 일을 줄이고 숨구멍을 닫았기 때문이다. 그 변화를 어떻게 들을지('${optionLabel("photo", c.photo)}', '${optionLabel("cond", c.cond)}')는 직접 정했다. 데이터는 토마토의 것이고, 듣는 방식은 만든 사람의 것이다.`,
+    `The sound changed not because the plant was sad, but because its leaves really did slow down and close their pores. How to hear it (${optionLabel("photo", c.photo).toLowerCase()}, ${optionLabel("cond", c.cond).toLowerCase()}) was your decision. The data belongs to the tomato; the way of listening belongs to you.`
   );
 
   return `
@@ -1447,41 +1447,41 @@ function staffMemo(config) {
   const mark = (bar, voice, n) => { (marks[bar] = marks[bar] || {}); marks[bar][voice] = marks[bar][voice] ? marks[bar][voice] + n : n; };
 
   items.push({ n: "①", bar: peak, title: t("선율의 리듬 ← 잎이 일하는 힘", "Melody rhythm ← leaf work"),
-    text: t(`${dd(0)} 광합성 100% → 음 ${f[0].meta.count}개. ${dd(peak)} ${pcOf("photo", peak)}% → 음 ${f[peak].meta.count}개, 쉼표 ${f[peak].meta.rests}개(힘든 날은 첫 박을 비우고 숨을 골라요).`,
+    text: t(`${dd(0)} 광합성 100% → 음 ${f[0].meta.count}개. ${dd(peak)} ${pcOf("photo", peak)}% → 음 ${f[peak].meta.count}개, 쉼표 ${f[peak].meta.rests}개(힘든 날은 첫 박을 비운다).`,
       `${dd(0)} photosynthesis 100% → ${f[0].meta.count} notes. ${dd(peak)} ${pcOf("photo", peak)}% → ${f[peak].meta.count} notes, ${f[peak].meta.rests} rests (hard days leave the downbeat empty).`) });
   mark(peak, "lead", "①");
 
   items.push({ n: "②", bar: firstDynChange, title: t(`셈여림 ← 숨구멍 (${optionLabel("cond", c.cond)})`, `Dynamics ← pores (${optionLabel("cond", c.cond)})`),
-    text: t(`숨구멍이 열린 만큼 세게: ${dd(0)} ${dyn(0)} → ${dd(peak)} 숨구멍 ${pcOf("cond", peak)}% → ${dyn(peak)}. 벌어지는 기호(<)는 다음 날 더 열림, 닫히는 기호(>)는 더 닫힘.`,
+    text: t(`숨구멍이 열린 만큼 세게. ${dd(0)} ${dyn(0)} → ${dd(peak)} 숨구멍 ${pcOf("cond", peak)}% → ${dyn(peak)}. <는 다음 날 더 열림, >는 더 닫힘.`,
       `Louder as pores open: ${dd(0)} ${dyn(0)} → ${dd(peak)} pores ${pcOf("cond", peak)}% → ${dyn(peak)}. < means more open tomorrow, > more closed.`) });
   mark(firstDynChange, "lead", "②");
 
   items.push({ n: "③", bar: 2, title: t(`음 길이 ← 물 (${optionLabel("water", c.water)})`, `Note length ← water (${optionLabel("water", c.water)})`),
     text: c.water === "sustain"
-      ? t(`음이 다음 음까지 이어져요. 물은 14일 동안 ${Math.min(...f.map((_, d) => pcOf("water", d)))}~100%로 거의 변하지 않아서 길이 차이도 아주 작아요.`, `Notes ring into the next. Water stayed between ${Math.min(...f.map((_, d) => pcOf("water", d)))}% and 100%, so lengths barely change.`)
-      : t("물을 쓰지 않아서 음을 짧게 끊고, 남는 자리는 쉼표예요.", "Water not used: notes are cut short, the gaps are rests.") });
+      ? t(`음이 다음 음까지 이어진다. 물은 14일 동안 ${Math.min(...f.map((_, d) => pcOf("water", d)))}~100%로 거의 변하지 않아서 길이 차이도 아주 작아요.`, `Notes ring into the next. Water stayed between ${Math.min(...f.map((_, d) => pcOf("water", d)))}% and 100%, so lengths barely change.`)
+      : t("물을 쓰지 않아 음을 짧게 끊었고, 남는 자리는 쉼표다.", "Water not used: notes are cut short, the gaps are rests.") });
   mark(2, "piano", "③");
 
   items.push({ n: "④", bar: peak, title: t(`현악 화음의 두께 ← 엽록소 (${optionLabel("pigment", c.pigment)})`, `String thickness ← chlorophyll (${optionLabel("pigment", c.pigment)})`),
     text: c.pigment === "on"
-      ? t(`${dd(0)} ${pad(0)}겹 → ${dd(peak)} 엽록소 ${pcOf("chl", peak)}% → ${pad(peak)}겹. 엽록소가 줄면 화음이 얇아져요.`, `${dd(0)} ${pad(0)} notes → ${dd(peak)} chlorophyll ${pcOf("chl", peak)}% → ${pad(peak)}. Less chlorophyll, thinner chord.`)
-      : t("엽록소를 쓰지 않아서 현악 화음은 늘 같은 두께예요.", "Chlorophyll not used: the strings keep one thickness.") });
+      ? t(`${dd(0)} ${pad(0)}겹 → ${dd(peak)} 엽록소 ${pcOf("chl", peak)}% → ${pad(peak)}겹. 엽록소가 줄면 화음이 얇아진다.`, `${dd(0)} ${pad(0)} notes → ${dd(peak)} chlorophyll ${pcOf("chl", peak)}% → ${pad(peak)}. Less chlorophyll, thinner chord.`)
+      : t("엽록소를 쓰지 않아 현악 화음은 늘 같은 두께다.", "Chlorophyll not used: the strings keep one thickness.") });
   mark(peak, "strings", "④");
 
   items.push({ n: "⑤", bar: firstStress, title: t(`화음 기호 ← ${optionLabel("harmony", c.harmony)} · ${optionLabel("mode", c.mode)}`, `Chords ← ${optionLabel("harmony", c.harmony)} · ${optionLabel("mode", c.mode)}`),
     text: c.harmony === "data"
-      ? t(`스트레스 지수가 오르면 긴장된 화음: ${dd(firstStress)} ${score.chords[firstStress]}, 가장 힘든 ${dd(peak)} ${score.chords[peak]}. 조표는 화음의 빛깔에서 와요.`, `Tension rises with stress: ${dd(firstStress)} ${score.chords[firstStress]}, hardest ${dd(peak)} ${score.chords[peak]}. The key signature comes from the colour.`)
-      : t("작가가 쓴 15개 화음을 따라가요. 조표는 화음의 빛깔에서 와요.", "Follows the author's 15 chords. The key signature comes from the colour.") });
+      ? t(`스트레스 지수가 오르면 긴장된 화음: ${dd(firstStress)} ${score.chords[firstStress]}, 가장 힘든 ${dd(peak)} ${score.chords[peak]}. 조표는 화음의 빛깔에서 온다.`, `Tension rises with stress: ${dd(firstStress)} ${score.chords[firstStress]}, hardest ${dd(peak)} ${score.chords[peak]}. The key signature comes from the colour.`)
+      : t("작가가 쓴 15개의 화음. 조표는 화음의 빛깔에서 온다.", "Follows the author's 15 chords. The key signature comes from the colour.") });
   mark(firstStress, "lead", "⑤");
 
   items.push({ n: "⑥", bar: 0, title: t(`선율 단 ← 주인공 악기 (${optionLabel("lead", c.lead)})`, `Melody staff ← lead (${optionLabel("lead", c.lead)})`),
-    text: c.lead === "strings" ? t("현악기는 이음줄(곡선)로 음을 이어 불러요.", "Strings: notes joined by slurs.")
-      : c.lead === "glass" ? t("유리는 한 옥타브 위(8va)에서 울려요.", "Glass rings an octave higher (8va).")
-      : t("피아노는 음을 하나씩 또렷하게 짚어요.", "Piano: each note struck clearly.") });
+    text: c.lead === "strings" ? t("현악기는 이음줄로 음을 잇는다.", "Strings: notes joined by slurs.")
+      : c.lead === "glass" ? t("유리는 한 옥타브 위(8va)에서 울린다.", "Glass rings an octave higher (8va).")
+      : t("피아노는 음을 하나씩 짚는다.", "Piano: each note struck clearly.") });
 
   if (firstRec > 0) {
     items.push({ n: "⑦", bar: firstRec, title: t(`회복기 ← 나의 해석 (${optionLabel("story", c.story)})`, `Recovery ← your reading (${optionLabel("story", c.story)})`),
-      text: t(`${dd(firstRec)}부터 다시 나아져요. 선율이 머무는 높이와 세기의 흐름은 나의 해석을 따라요.`, `From ${dd(firstRec)} things improve. Where the melody rests and how loud it grows follow your reading.`) });
+      text: t(`${dd(firstRec)}부터 다시 나아진다. 선율이 머무는 높이와 세기는 고른 해석을 따른다.`, `From ${dd(firstRec)} things improve. Where the melody rests and how loud it grows follow your reading.`) });
     mark(firstRec, "lead", "⑦");
   }
   return { items, marks };
@@ -1497,7 +1497,7 @@ function staffSection(config, title) {
         <button type="button" class="secondary" id="printStaff">${t("악보 인쇄하기", "Print the score")}</button>
       </div>
       <p class="q-help">${t(
-        "한 마디가 하루예요. 위에서부터 선율 · 피아노 · 현악 · 저음(첼로). 메모 번호(①~⑦)는 악보 속 같은 번호 자리를 가리켜요. 재생하면 지금 마디에 연두색 띠가 지나가요.",
+        "한 마디가 하루. 위에서부터 선율, 피아노, 현악, 저음(첼로). 메모 번호는 악보 속 같은 번호를 가리킨다. 재생 중에는 지금 마디에 연두색 띠가 지나간다.",
         "One bar is one day. From the top: melody · piano · strings · bass (cello). Memo numbers (①–⑦) point to the same numbers in the score. During playback a lime band marks the current bar."
       )}</p>
       <ol class="staff-memo" aria-label="${t("이 악보에 담긴 나의 선택", "How your choices appear in this score")}">
@@ -1505,7 +1505,7 @@ function staffSection(config, title) {
       </ol>
       <div class="staff-paper" id="staffPaper" aria-label="${t("오선지 악보", "Sheet music")}"><p class="dim">${t("악보를 그리는 중…", "Drawing the score…")}</p></div>
       <p class="staff-note">${t(
-        "악보는 8분음표 단위로 정리했어요. 실제 소리에는 사람이 연주하듯 아주 작은 박자 흔들림과 유리음 반짝임, 숨소리가 더 들어 있어요.",
+        "악보는 8분음표 단위로 정리했다. 실제 소리에는 미세한 박자 흔들림, 유리음, 숨소리가 더 있다.",
         "Notes are rounded to eighth notes. The audio also has tiny human timing shifts, glass glints and breath that aren't written here."
       )}</p>
     </section>`;
@@ -1524,7 +1524,7 @@ async function drawStaff(config) {
     await Notation.render(el, E.build(E.normalize(config)), { perLine, title, marks: staffMemo(config).marks });
   } catch {
     staffKey = null;
-    el.innerHTML = `<p class="dim">${t("악보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", "Couldn't load the score. Check your connection.")}</p>`;
+    el.innerHTML = `<p class="dim">${t("악보를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.", "Couldn't load the score. Check your connection.")}</p>`;
   }
 }
 
@@ -1559,7 +1559,7 @@ function resultView() {
         ${state.saved ? savedBlock() : `
           <h3>${t("마지막 질문", "One last question")}</h3>
           <p class="q-help">${t(
-            "직접 만들어 본 지금, 창작에서 무엇이 가장 중요하다고 생각하나요?",
+            "직접 만들어 본 지금, 창작에서 가장 중요한 건 무엇일까요?",
             "Now that you've made one, what matters most in creating something?"
           )}</p>
           <div class="opts compact">${C.VOTE.map((v, i) => optionButton({
@@ -1567,7 +1567,7 @@ function resultView() {
           })).join("")}</div>
           ${state.before !== null && state.after !== null && state.before !== state.after ? `
             <p class="shift">${t(
-              `처음엔 '${tx(C.VOTE[state.before].label)}', 지금은 '${tx(C.VOTE[state.after].label)}'. 생각이 움직였어요.`,
+              `처음엔 '${tx(C.VOTE[state.before].label)}', 지금은 '${tx(C.VOTE[state.after].label)}'. 생각이 옮겨 갔습니다.`,
               `First '${tx(C.VOTE[state.before].label)}', now '${tx(C.VOTE[state.after].label)}'. Your view moved.`
             )}</p>` : ""}
           <label class="field">
@@ -1579,7 +1579,7 @@ function resultView() {
             ${t("내 악보 저장하기", "Save my score")}
           </button>
           <p class="hint">${t(
-            "저장하면 나만의 페이지 링크와 QR이 생기고, 갤러리에 올라가요. 개인정보는 받지 않아요.",
+            "저장하면 연구일지 링크와 QR이 만들어지고, 이 기기의 갤러리에 올라갑니다. 개인정보는 받지 않습니다.",
             "Saving creates your own page link and QR code and adds it to the gallery. No personal data is collected."
           )}</p>`}
       </section>`
@@ -1591,7 +1591,7 @@ function savedBlock() {
   return `
     <h3>${t("저장했어요", "Saved")}</h3>
     <p class="q-help">${t(
-      "휴대폰으로 QR을 찍으면 '나의 연구일지'가 열려요. 가설과 결론, 14일 관찰 기록, 곡과 악보가 한 장에 담겨 있고, 음악 파일 저장과 PDF 인쇄도 돼요.",
+      "QR을 찍으면 연구일지가 열립니다. 가설과 결론, 14일의 기록, 곡과 악보가 한 장에 담겨 있고, 음악 파일과 PDF로 저장할 수 있습니다.",
       "Scan the QR with your phone to open 'My research journal': hypothesis and conclusion, the 14-day log, the piece and its score in one page, with music download and PDF print."
     )}</p>
     <div class="share">
@@ -1604,7 +1604,7 @@ function savedBlock() {
           <button type="button" class="primary" id="restart">${t("다음 사람 시작", "Start for the next person")}</button>
         </div>
         ${s.remote ? "" : `<p class="hint">${t(
-          "지금은 구글 시트에 연결되지 않아 이 기기에 저장했어요. 링크에는 선택 내용이 담겨 있어서 다른 기기에서도 열려요.",
+          "기록은 링크 안에 담겨 있어서 다른 기기에서도 그대로 열립니다.",
           "Not connected to the Google Sheet, so it was saved on this device. The link carries your choices, so it opens on other devices too."
         )}</p>`}
       </div>
@@ -1618,7 +1618,7 @@ function qrSvg(text) {
     qr.make();
     return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
   } catch {
-    return `<p class="hint">${t("링크가 길어 QR을 만들 수 없어요. 링크를 복사해 주세요.", "Link too long for a QR. Please copy it.")}</p>`;
+    return `<p class="hint">${t("QR을 만들지 못했습니다. 링크를 복사해 주세요.", "Link too long for a QR. Please copy it.")}</p>`;
   }
 }
 
@@ -1633,7 +1633,7 @@ function pageView() {
   if (rec.missing) {
     return `<div class="flow">
       <h2 class="q">${t("이 악보를 찾을 수 없어요", "This score couldn't be found")}</h2>
-      <p class="q-help">${t("링크가 잘렸거나 운영자가 숨긴 악보일 수 있어요.", "The link may be cut off, or the score was hidden.")}</p>
+      <p class="q-help">${t("링크가 잘렸을 수 있습니다.", "The link may be cut off, or the score was hidden.")}</p>
       <div class="actions"><a class="primary as-btn" href="#">${t("나도 만들어 보기", "Make my own")}</a></div></div>`;
   }
   return journalView(rec);
@@ -1741,7 +1741,7 @@ function journalView(rec) {
         <button type="button" class="secondary big" id="printJournal">${t("일지 인쇄 · PDF로 저장", "Print · save as PDF")}</button>
       </div>
       <p class="q-help">${t(
-        "'내 악보함에 담기'는 이 기기에 링크만 저장해요. 이름이나 연락처는 받지 않아요. 같은 링크는 언제 열어도 같은 곡을 연주해요.",
+        "'내 악보함에 담기'는 이 기기에 링크만 저장합니다. 같은 링크는 언제 열어도 같은 곡을 연주합니다.",
         "'Keep' stores only the link on this device; no name or contact details are collected. The same link always plays the same piece."
       )}</p>
     </section>
@@ -1767,7 +1767,7 @@ function mineView() {
     body: `
       <h2 class="q">${t("내 악보함", "My scores")}</h2>
       <p class="q-help">${t(
-        "이 기기에 담아 둔 악보예요. 개인정보 없이 악보 링크만 보관하고, 같은 링크는 언제 열어도 같은 음악이 나와요.",
+        "이 기기에 담아 둔 악보. 링크만 보관하며, 같은 링크는 언제나 같은 곡을 연주합니다.",
         "Scores kept on this device. Only the score links are stored, no personal data, and the same link always plays the same music."
       )}</p>
       ${list.length ? `<ul class="shelf">
@@ -1783,7 +1783,7 @@ function mineView() {
           </li>`;
         }).join("")}
       </ul>` : `<div class="card"><p>${t(
-        "아직 담아 둔 악보가 없어요. 전시장에서 받은 QR을 찍고 '내 악보함에 담기'를 누르거나, 직접 만들어 보세요.",
+        "담아 둔 악보가 없습니다. 전시장에서 받은 QR로 연구일지를 열고 '내 악보함에 담기'를 누르세요.",
         "Nothing kept yet. Scan the QR from the exhibition and tap 'Keep in My scores', or make your own."
       )}</p></div>`}
       <div class="actions">
@@ -1821,12 +1821,12 @@ function galleryView() {
     body: `
       <h2 class="q">${t("관객들이 만든 악보", "Scores made by visitors")}</h2>
       <p class="q-help">${t(
-        `같은 토마토의 기록에서 ${records.length}개의 서로 다른 곡이 나왔어요.`,
+        `같은 토마토 세 그루의 기록에서 ${records.length}개의 서로 다른 곡이 나왔습니다.`,
         `${records.length} different pieces from the same tomato records.`
       )}${remote ? "" : " " + t("(이 기기에 저장된 것만 보여요)", "(showing only this device)")}</p>
 
       <section class="card poll">
-        <h3>${t("창작에서 가장 중요한 것 — 체험 전과 후", "What matters most in creating — before and after")}</h3>
+        <h3>${t("창작에서 가장 중요한 것: 체험 전과 후", "What matters most in creating: before and after")}</h3>
         ${C.VOTE.map((v, i) => `
           <div class="poll-row">
             <span>${esc(tx(v.label))}</span>
@@ -1856,7 +1856,7 @@ function galleryView() {
                 </span>
               </a></li>`;
           }).join("")}
-        </ul>` : `<p class="empty">${t("아직 저장된 악보가 없어요. 첫 번째 악보를 만들어 보세요.", "No scores yet. Make the first one.")}</p>`}
+        </ul>` : `<p class="empty">${t("저장된 악보가 없습니다.", "No scores yet. Make the first one.")}</p>`}
 
       <div class="actions">
         <a class="primary big as-btn" href="#" id="makeOwn">${t("나도 만들어 보기", "Make my own")}</a>
@@ -1877,35 +1877,35 @@ async function loadGallery() {
 function showRules() {
   const rows = [
     [t("데이터", "Data"), t(
-      "Zenodo 12800065(PHOTOFLUX) 토마토 실험. 빛 세기 PAR 300 조건, 날짜·처리군별 평균. 0일째는 세 식물 공통 기준값이에요.",
+      "Zenodo 12800065(PHOTOFLUX) 토마토 실험. 빛 세기 PAR 300 조건, 날짜·처리군별 평균. 0일째는 세 그루 공통 기준값.",
       "Tomato experiment, Zenodo 12800065 (PHOTOFLUX). Light level PAR 300; day × treatment means. Day 0 is a shared baseline."
     )],
     [t("시간", "Time"), t(
-      "하루가 한 마디, 0일부터 14일까지 15마디예요. 재지 않은 날은 앞뒤 측정값 사이를 이어서 채우며, 그 값은 측정값이 아니에요.",
+      "하루가 한 마디, 0일부터 14일까지 15마디. 재지 않은 날은 앞뒤 측정값을 이어 채우며, 그 값은 측정값이 아니다.",
       "One bar per day, 15 bars from day 0 to 14. Unmeasured days are interpolated and are not observations."
     )],
     [t("비교의 기준", "Scale"), t(
-      "모든 값은 세 식물·다섯 날짜 전체의 최솟값~최댓값 사이로 맞춰서, 식물끼리 소리를 비교할 수 있어요.",
+      "광합성·숨구멍·NPQ·엽록소는 세 그루, 다섯 날짜 전체의 범위로 맞추고, 물과 뿌리는 처음 대비 비율로 맞춘다. 그래서 식물끼리 소리를 비교할 수 있다.",
       "Values are scaled across all three plants and five days, so plants can be compared by ear."
     )],
     [t("관객이 정하는 것", "Yours to decide"), t(
-      "식물, 속도, 화음의 빛깔, 데이터 네 가지를 소리로 바꾸는 방법, 선율의 목소리, 해석. 가능한 조합은 8,748가지예요.",
-      "Plant, pace, harmony, how four kinds of data become sound, the melody's voice and the reading — 8,748 possible combinations."
+      "식물, 속도, 화음의 빛깔과 흐름, 데이터 네 가지를 소리로 바꾸는 방법, 선율의 악기, 해석. 조합은 17,496가지.",
+      "Plant, pace, harmony, how four kinds of data become sound, the melody's instrument and the reading. 17,496 combinations."
     )],
     [t("작가가 정한 것", "Fixed by the author"), t(
-      "4/4박자, 하루 = 한 마디, 화음 구성음만 쓰는 선율, 뿌리 비율 → 첼로 크기, 열린 화음으로 끝나기. 생성형 AI는 쓰지 않으며, 같은 선택은 언제나 같은 곡이 돼요.",
+      "4/4박자, 하루 = 한 마디, 화음 구성음만 쓰는 선율, 뿌리 → 첼로, NPQ → 유리음, 열린 화음으로 끝나기. 생성형 AI는 쓰지 않으며, 같은 선택은 언제나 같은 곡이 된다.",
       "4/4 time, one bar per day, chord tones only, root ratio → cello volume, an open final chord. No generative AI; the same choices always make the same piece."
     )],
     [t("사실과 해석", "Fact and metaphor"), t(
-      "숫자는 잎의 생리 반응이에요. 식물의 감정을 뜻하지 않아요. 이야기는 관객의 해석이에요.",
+      "숫자는 잎의 생리 반응이지 감정이 아니다. 이야기는 관객의 해석이다.",
       "The numbers are leaf physiology, not emotion. The story is the visitor's reading."
     )],
     [t("소리", "Sound"), t(
-      "외부 프로그램 없이 브라우저의 Web Audio로 연주해요. 피아노는 Salamander 그랜드피아노 샘플을 우선 쓰고, 불가하면 내장 합성 피아노를 써요. 현악·첼로·유리 종은 합성음이에요.",
+      "브라우저의 Web Audio로 연주한다. 피아노는 Salamander 그랜드피아노 샘플, 불러오지 못하면 합성 피아노. 현악, 첼로, 유리는 합성음.",
       "Played with the browser's Web Audio. Piano uses Salamander grand piano samples when available, else a built-in synthesized piano. Strings, cello and glass are synthesized."
     )],
     [t("저장", "Saving"), t(
-      "닉네임(선택), 선택한 규칙, 체험 전후 응답만 저장해요. 운영자는 갤러리에서 응답을 숨길 수 있어요.",
+      "별명(선택), 고른 규칙, 체험 전후 응답만 이 기기와 링크에 저장한다. 서버로 보내지 않는다.",
       "Only an optional nickname, the chosen rules and before/after answers are saved. The operator can hide entries."
     )]
   ];
@@ -1918,7 +1918,7 @@ function showRules() {
       t("높이로 / 거꾸로 된 높이로 / 음표 밀도로", "As pitch / inverted pitch / note density"),
       t("음역 범위", "Pitch range")],
     [t("선율이 오르고 내리는 방향", "Melody going up or down"),
-      t("다음 날 광합성이 늘면 오르고, 줄면 내려가요", "Up if tomorrow's photosynthesis rises, down if it falls"),
+      t("다음 날 광합성이 늘면 오르고, 줄면 내려간다", "Up if tomorrow's photosynthesis rises, down if it falls"),
       t("선율이 머무는 높이 곡선(해석 선택)", "The height curve the melody rests on (your reading)"),
       t("화음 구성음만 사용", "Chord tones only")],
     [t("소리의 밝기 · 숨소리 · 거리", "Brightness · breath · distance"),
@@ -1926,7 +1926,7 @@ function showRules() {
       t("셋 중 하나", "One of the three"),
       NONE],
     [t("음이 끌리는 길이", "How long notes ring"),
-      t("줄기와 잎의 물 (처음 대비 비율: 변화가 작으면 작게 들려요)", "Water in stems and leaves (ratio to day 0: small changes sound small)"),
+      t("줄기와 잎의 물 (처음 대비 비율이라 작은 변화는 작게 들린다)", "Water in stems and leaves (ratio to day 0: small changes sound small)"),
       t("쓰기 / 쓰지 않기", "Use / don't use"),
       t("쓰지 않으면 고정 길이", "Fixed length if unused")],
     [t("현악 화음의 두께 · 따뜻함", "Thickness and warmth of the strings"),
@@ -1943,8 +1943,8 @@ function showRules() {
       t("이 연결은 작가 고정", "This link is fixed by the author")],
     [t("속도", "Tempo"), NONE, t("60 / 72 / 86 BPM", "60 / 72 / 86 BPM"), NONE],
     [t("화음 진행", "Chord progression"),
-      t("'데이터가'를 고르면: 스트레스 지수로 화음의 긴장도를 골라요 (0.12 미만 안정 · 0.25 미만 열림 · 0.45 미만 긴장 · 그 이상 큰 긴장, 회복기엔 풀리는 화음). 은유적 연결이에요.", "With 'data': the stress index picks chord tension (<0.12 stable · <0.25 open · <0.45 tense · above, very tense; recovery resolves). A metaphorical link."),
-      t("빛깔 3가지 · 흐름(데이터 / 작가), 듣는 중에도 바꿀 수 있어요", "Colour (3) · source (data / author), changeable while listening"),
+      t("'데이터'를 고르면 스트레스 지수가 화음의 긴장도를 고른다 (0.12 미만 안정, 0.25 미만 열림, 0.45 미만 긴장, 그 이상 큰 긴장, 회복기엔 해결). 은유적 연결.", "With 'data': the stress index picks chord tension (<0.12 stable · <0.25 open · <0.45 tense · above, very tense; recovery resolves). A metaphorical link."),
+      t("빛깔 3가지, 흐름(데이터 / 작가). 듣는 중에도 바꿀 수 있다", "Colour (3) · source (data / author), changeable while listening"),
       t("빛깔마다 긴장도별 화음 팔레트와 15개 진행을 작가가 씀, 첫 화음과 열린 끝 화음", "Per colour: chord palettes by tension and a 15-chord progression, the first chord and the open ending")],
     [t("주인공 악기", "Lead voice"), NONE, t("피아노 / 현악기 / 유리", "Piano / strings / glass"), NONE],
     [t("세기의 큰 흐름", "Overall dynamics"),
@@ -1955,7 +1955,7 @@ function showRules() {
       t("앞뒤 측정값을 직선으로 이은 추정값", "Straight-line estimate between measured days"),
       NONE, NONE],
     [t("주의", "Caveat"),
-      t("물과 뿌리는 측정이 4번뿐이고, 광합성·숨구멍은 같은 날에도 개체 차이가 커요. 작은 소리 차이를 큰 의미로 읽지 마세요.", "Water and roots have only 4 samples, and photosynthesis and pores vary a lot between plants on the same day. Don't read small sound differences as big ones."),
+      t("물과 뿌리는 측정이 4번뿐이고, 광합성과 숨구멍은 같은 날에도 개체 차이가 크다. 작은 소리 차이를 큰 의미로 읽지 않기를.", "Water and roots have only 4 samples, and photosynthesis and pores vary a lot between plants on the same day. Don't read small sound differences as big ones."),
       NONE, NONE]
   ];
 
@@ -1963,7 +1963,7 @@ function showRules() {
     <section class="who">
       <h3>${t("누가 무엇을 정하나", "Who decides what")}</h3>
       <p>${t(
-        "소리의 각 요소가 데이터에서 오는지, 관객이 고르는지, 작가가 정했는지를 나눴어요. 데이터 칸은 같은 선택이면 언제나 같은 소리를 내요.",
+        "소리의 각 요소가 데이터에서 오는지, 관객이 고르는지, 작가가 정했는지. 같은 선택이면 언제나 같은 소리가 난다.",
         "Each part of the sound, split by where it comes from: the data, your choice, or the author. Given the same choices, the data column always produces the same sound."
       )}</p>
       <div class="who-scroll">
@@ -1995,7 +1995,7 @@ function render() {
   $("#rulesBtn").textContent = t("작곡 규칙", "Rules");
   $("#galleryLink").textContent = t("갤러리", "Gallery");
   if ($("#mineLink")) $("#mineLink").textContent = t("내 악보함", "My scores");
-  $("#footnote").textContent = t("생리적 사실에서, 당신의 해석으로.", "From physiological fact to your interpretation.");
+  $("#footnote").textContent = t("생리 반응은 토마토의 것, 해석은 만든 사람의 것.", "From physiological fact to your interpretation.");
 
   const views = { home: homeView, flow: flowView, result: resultView, page: pageView, gallery: galleryView, mine: mineView };
   app.dataset.view = state.view;
@@ -2248,7 +2248,7 @@ function bind() {
       await navigator.clipboard.writeText(state.saved.link);
       toast(t("링크를 복사했어요.", "Link copied."));
     } catch {
-      toast(t("복사하지 못했어요. 링크를 길게 눌러 복사해 주세요.", "Couldn't copy. Long-press the link instead."));
+      toast(t("복사하지 못했습니다. 링크를 길게 눌러 복사해 주세요.", "Couldn't copy. Long-press the link instead."));
     }
   });
 
