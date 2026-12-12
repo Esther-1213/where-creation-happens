@@ -62,51 +62,91 @@ const Notation = (() => {
   const chordSymbol = name => String(name || "").replace(/♭/g, "b").replace(/♯/g, "#");
 
   // 한 마디 안의 음표들 → abc 한 마디
-  function barText(events, key, chord) {
-    // events: [{slot, midis:[...]}], slot 0~7
+  // events: [{slot, midis, len?}]  len = 실제 음 길이(8분음표 수). 다음 음까지 남는 자리는 쉼표.
+  function barText(events, key, opt = {}) {
     const bySlot = new Map();
     for (const e of events) {
-      const list = bySlot.get(e.slot) || [];
-      list.push(...e.midis);
-      bySlot.set(e.slot, list);
+      const cur = bySlot.get(e.slot) || { midis: [], len: 0 };
+      cur.midis.push(...e.midis);
+      cur.len = Math.max(cur.len, e.len || 0);
+      bySlot.set(e.slot, cur);
     }
     const slots = [...bySlot.keys()].sort((a, b) => a - b);
     const state = {};
     const parts = [];
     let cursor = 0;
-    let chordUsed = false;
-    const tagChord = () => {
-      if (chord && !chordUsed) { chordUsed = true; return `"${chordSymbol(chord)}"`; }
-      return "";
+    let first = true;
+    const head = () => {
+      if (!first) return "";
+      first = false;
+      let h = "";
+      if (opt.chord) h += `"${chordSymbol(opt.chord)}"`;
+      if (opt.mark) h += `"^${opt.mark}"`;
+      return h;
     };
+    const noteCount = slots.length;
     slots.forEach((slot, i) => {
-      if (slot > cursor) { parts.push(tagChord() + "z" + len(slot - cursor)); cursor = slot; }
+      if (slot > cursor) { parts.push(head() + "z" + len(slot - cursor)); cursor = slot; }
       const next = i + 1 < slots.length ? slots[i + 1] : 8;
-      const midis = [...new Set(bySlot.get(slot))].sort((a, b) => a - b);
-      const pitches = midis.map(m => pitchToken(m, key, state));
-      parts.push(tagChord() + noteText(pitches, next - slot));
+      const room = next - slot;
+      const { midis, len: want } = bySlot.get(slot);
+      const n = want ? Math.max(1, Math.min(room, want)) : room;
+      const pitches = [...new Set(midis)].sort((a, b) => a - b).map(m => pitchToken(m, key, state));
+      let deco = "";
+      if (i === 0 && opt.dynamic) deco += `!${opt.dynamic}!`;
+      if (i === 0 && opt.hairpin && noteCount > 1) deco += `!${opt.hairpin}(!`;
+      if (i === noteCount - 1 && opt.hairpin && noteCount > 1) deco += `!${opt.hairpin})!`;
+      let text = head() + deco + noteText(pitches, n);
+      if (opt.slur && noteCount > 1) {
+        if (i === 0) text = text.replace(/^((?:"[^"]*")*(?:![^!]*!)*)/, "$1(");
+        if (i === noteCount - 1) text += ")";
+      }
+      parts.push(text);
+      if (n < room) parts.push("z" + len(room - n));
       cursor = next;
     });
-    if (cursor < 8) parts.push(tagChord() + "z" + len(8 - cursor));
+    if (cursor < 8) parts.push(head() + "z" + len(8 - cursor));
     return parts.join(" ");
   }
 
-  function toAbc(score, { title = "", perLine = 5 } = {}) {
+  const DYN = d => (d < 0.3 ? "p" : d < 0.55 ? "mp" : d < 0.8 ? "mf" : "f");
+  const DYN_ORDER = ["p", "mp", "mf", "f"];
+  const LEAD_NAME = { piano: "피아노 선율", strings: "현악 선율", glass: "유리 선율 (8va)" };
+
+  function toAbc(score, { title = "", perLine = 5, marks = {} } = {}) {
     const key = KEYS[score.config.mode] || KEYS.dusk;
     const eighth = score.beat / 2;
     const bars = score.frames.length;
-    const voices = { lead: [], piano: [], bass: [] };
+    const voices = { lead: [], piano: [], strings: [], bass: [] };
+    const dyns = score.frames.map(f => DYN(f.meta ? f.meta.dyn : f.values.cond));
+    const cfg = score.config;
 
     for (let b = 0; b < bars; b++) {
       const start = score.frames[b].time;
       const inBar = n => n.time >= start - eighth / 2 && n.time < start + score.bar - eighth / 2;
       const slot = n => Math.max(0, Math.min(7, Math.round((n.time - start) / eighth)));
-      const lead = score.notes.filter(n => n.voice === "lead" && inBar(n)).map(n => ({ slot: slot(n), midis: [n.midi] }));
+      const lenOf = n => Math.max(1, Math.round(n.dur / eighth));
+      const lead = score.notes.filter(n => n.voice === "lead" && inBar(n))
+        .map(n => ({ slot: n.slot !== undefined ? n.slot : slot(n), midis: [n.midi], len: lenOf(n) }));
       const piano = score.notes.filter(n => n.voice === "piano" && inBar(n) && n.midi >= 55).map(n => ({ slot: slot(n), midis: [n.midi] }));
+      const pad = score.notes.filter(n => n.voice === "strings" && n.time >= start - 0.4 && n.time < start + score.bar - 0.4)
+        .map(n => ({ slot: 0, midis: n.midis }));
       const bass = score.notes.filter(n => n.voice === "cello" && inBar(n)).map(n => ({ slot: slot(n), midis: [n.midi] }));
-      voices.lead.push(barText(lead, key, score.chords[b]));
-      voices.piano.push(barText(piano, key, null));
-      voices.bass.push(barText(bass, key, null));
+
+      const prev = b > 0 ? dyns[b - 1] : null;
+      const nextD = b + 1 < bars ? dyns[b + 1] : dyns[b];
+      const diff = DYN_ORDER.indexOf(nextD) - DYN_ORDER.indexOf(dyns[b]);
+      const m = marks[b] || {};
+      voices.lead.push(barText(lead, key, {
+        chord: score.chords[b],
+        dynamic: dyns[b] !== prev ? dyns[b] : "",
+        hairpin: diff > 0 ? "crescendo" : diff < 0 ? "diminuendo" : "",
+        slur: cfg.lead === "strings",
+        mark: m.lead
+      }));
+      voices.piano.push(barText(piano, key, { mark: m.piano }));
+      voices.strings.push(barText(pad, key, { mark: m.strings }));
+      voices.bass.push(barText(bass, key, { mark: m.bass }));
     }
 
     const lines = [
@@ -115,19 +155,21 @@ const Notation = (() => {
       "M:4/4",
       "L:1/8",
       `Q:1/4=${score.bpm}`,
-      "V:1 clef=treble name=\"선율\" snm=\"선율\"",
+      `V:1 clef=treble name="${LEAD_NAME[cfg.lead] || "선율"}" snm="선율"`,
       "V:2 clef=treble name=\"피아노\" snm=\"피아노\"",
-      "V:3 clef=bass name=\"저음\" snm=\"저음\"",
+      `V:3 clef=alto name="현악${cfg.pigment === "on" ? " (엽록소)" : ""}" snm="현악"`,
+      "V:4 clef=bass name=\"저음\" snm=\"저음\"",
       `K:${key.abc}`
     ].filter(Boolean);
 
     for (let from = 0; from < bars; from += perLine) {
       const to = Math.min(bars, from + perLine);
-      const seg = (arr, last) => arr.slice(from, to).join(" | ") + (last ? " |]" : " |");
       const last = to === bars;
-      lines.push(`[V:1] ${seg(voices.lead, last)}`);
-      lines.push(`[V:2] ${seg(voices.piano, last)}`);
-      lines.push(`[V:3] ${seg(voices.bass, last)}`);
+      const seg = arr => arr.slice(from, to).join(" | ") + (last ? " |]" : " |");
+      lines.push(`[V:1] ${seg(voices.lead)}`);
+      lines.push(`[V:2] ${seg(voices.piano)}`);
+      lines.push(`[V:3] ${seg(voices.strings)}`);
+      lines.push(`[V:4] ${seg(voices.bass)}`);
     }
     return lines.join("\n");
   }
@@ -135,9 +177,9 @@ const Notation = (() => {
   // 그리기 + 지금 마디 표시
   let current = null; // { el, perLine, rects }
 
-  async function render(el, score, { title, perLine } = {}) {
+  async function render(el, score, { title, perLine, marks } = {}) {
     const ABCJS = await loadAbcjs();
-    const abc = toAbc(score, { title, perLine });
+    const abc = toAbc(score, { title, perLine, marks });
     el.innerHTML = "";
     ABCJS.renderAbc(el, abc, {
       add_classes: true,
@@ -187,7 +229,7 @@ const Notation = (() => {
     svg.insertBefore(band, svg.firstChild.nextSibling);
   }
 
-  return { toAbc, render, markBar, loadAbcjs };
+  return { toAbc, render, markBar, loadAbcjs, DYN };
 })();
 
 window.Notation = Notation;
