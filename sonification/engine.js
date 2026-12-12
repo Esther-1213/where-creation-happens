@@ -422,7 +422,7 @@ window.ScoreEngine = (() => {
               (hash(bar, slot) - 0.5) * 0.022 + (slot % 2 ? 0.028 : 0)),
             midi: pool[idx],
             dur: sustain ? BEAT * (0.7 + water * 3.3) : BEAT * 1.5,
-            vel: arc * (
+            vel: arc * (0.82 + cond * 0.36) * (
               0.34 + (slot === 0 ? 0.1 : 0) + (slot === 4 ? 0.05 : 0) +
               (hash(bar, slot, 1) - 0.5) * 0.08
             )
@@ -453,33 +453,51 @@ window.ScoreEngine = (() => {
         first = melodyPool[j >= 0 && j < melodyPool.length ? j : i - (rising ? 1 : -1)];
       }
 
-      notes.push({
-        voice: "lead",
-        time: time + 0.014,
-        midi: first,
-        dur: last ? BAR * 1.6 : BEAT * (sustain ? 1.6 + water * 2.2 : 2.4),
-        vel: 0.52 * arc
-      });
-      melody = first;
-
-      const quiet = config.story === "pause" && phase === "stress";
-
-      if (!last && !quiet && (config.photo !== "density" || density >= 5)) {
-        const i = melodyPool.indexOf(first);
-        const step = rising ? 1 : -1;
-        let j = i + step;
-        if (j < 0 || j >= melodyPool.length) j = i - step;
-        const second = melodyPool[Math.max(0, Math.min(melodyPool.length - 1, j))];
-
+      // 리듬도 데이터로: 잎이 일하는 힘이 클수록 선율 음이 많아지고(2~6개),
+      // 힘든 날(스트레스 지수)에는 쉼표가 늘어요. 해석 '쉬어 가는 중'이면 쉼표가 하나 더.
+      const work = norm("photo", point.photo.mean);
+      const stressNow = stressIndex(config.group, day);
+      let count = last ? 1 : Math.max(2, Math.min(6, 2 + Math.round(work * 4)));
+      const RHYTHMS = {
+        1: [[0]],
+        2: [[0, 5], [0, 4], [0, 6]],
+        3: [[0, 3, 6], [0, 3, 5], [0, 2, 5]],
+        4: [[0, 2, 4, 6], [0, 3, 4, 6], [0, 2, 5, 6]],
+        5: [[0, 2, 3, 5, 6], [0, 1, 3, 4, 6], [0, 2, 4, 5, 7]],
+        6: [[0, 1, 2, 4, 5, 6], [0, 2, 3, 4, 6, 7], [0, 1, 3, 4, 5, 7]]
+      };
+      const options = RHYTHMS[count];
+      let slots = options[Math.floor(hash(bar, 11) * options.length) % options.length].slice();
+      let rests = last ? 0 : stressNow >= 0.45 ? 2 : stressNow >= STRESS_LINE ? 1 : 0;
+      if (config.story === "pause" && phase === "stress") rests += 1;
+      for (let k = 0; k < rests && slots.length > 1; k++) {
+        // 첫 쉼표는 마디 첫 박을 비워 '숨을 고르고', 그다음은 가운데 음을 비워요
+        slots.splice(k === 0 ? 0 : Math.floor(slots.length / 2), 1);
+      }
+      const leadShift = config.lead === "glass" ? 12 : 0;   // 유리는 한 옥타브 위에서 울려요
+      const dyn = 0.82 + cond * 0.36;                       // 숨구멍 → 셈여림(소리 크기)
+      const eighthSec = BEAT / 2;
+      let idx = melodyPool.indexOf(first);
+      const step = rising ? 1 : -1;
+      slots.forEach((slot, k) => {
+        if (k > 0) {
+          let j = idx + step;
+          if (j < 0 || j >= melodyPool.length) j = idx - step;
+          idx = Math.max(0, Math.min(melodyPool.length - 1, j));
+        }
+        const nextSlot = k + 1 < slots.length ? slots[k + 1] : 8;
+        const gap = (nextSlot - slot) * eighthSec;
         notes.push({
           voice: "lead",
-          time: time + BEAT * 2.5 + 0.02,
-          midi: second,
-          dur: BEAT * (sustain ? 1.2 + water * 1.8 : 1.6),
-          vel: 0.44 * arc
+          time: time + slot * eighthSec + 0.014,
+          midi: melodyPool[idx] + leadShift,
+          dur: last ? BAR * 1.6 : gap * (sustain ? 0.55 + water * 0.9 : 0.6) + (k + 1 === slots.length && sustain ? BEAT * 0.6 : 0),
+          vel: (k === 0 ? 0.52 : 0.44) * arc * dyn,
+          slot
         });
-        melody = second;
-      }
+      });
+      melody = melodyPool[idx];
+      frames[frames.length - 1].meta = { count: slots.length, rests, dyn: cond, work };
 
 
       /* 현악 패드 */

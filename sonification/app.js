@@ -288,6 +288,8 @@ function changeLive(key, value) {
   const metas = app.querySelectorAll(".win-meta span");
   if (metas.length > 1) metas[metas.length - 1].innerHTML = `RULES<br><b>${esc(optionLabel("mode", next.mode))} · ${esc(optionLabel("lead", next.lead))}</b>`;
   if ($("#staff")) $("#staff").dataset.title = storyTitle(next);
+  const staffEl = $("#staff");
+  if (staffEl) { staffEl.outerHTML = staffSection(next, storyTitle(next)); staffKey = null; const pb = $("#printStaff"); if (pb) pb.addEventListener("click", doPrintStaff); }
   drawStaff(next);
   ensureRender(next).then(() => refreshScore(next)).catch(() => {});
   refreshScore(next);
@@ -1426,8 +1428,68 @@ function scorePanel(config, { title, sub, live = false }) {
   `;
 }
 
+/* ── 악보 메모: 나의 선택이 이 악보에 어떻게 담겼나 ── */
+function staffMemo(config) {
+  const c = E.normalize(config);
+  const score = E.build(c);
+  const f = score.frames;
+  const dd = d => "D" + String(d).padStart(2, "0");
+  const stress = f.map((_, d) => E.stressIndex(c.group, d));
+  const peak = stress.indexOf(Math.max(...stress));
+  const firstStress = Math.max(1, f.findIndex(x => x.phase === "stress"));
+  const firstRec = f.findIndex(x => x.phase === "recovery");
+  const pcOf = (k, d) => Math.round((f[d].raw[k] / f[0].raw[k]) * 100);
+  const dyn = d => Notation.DYN(f[d].meta.dyn);
+  const firstDynChange = Math.max(1, f.findIndex((x, d) => d > 0 && dyn(d) !== dyn(d - 1)));
+  const pad = d => (score.notes.find(n => n.voice === "strings" && Math.abs(n.time - (f[d].time - 0.2)) < 0.3) || { midis: [] }).midis.length;
+  const items = [];
+  const marks = {};
+  const mark = (bar, voice, n) => { (marks[bar] = marks[bar] || {}); marks[bar][voice] = marks[bar][voice] ? marks[bar][voice] + n : n; };
+
+  items.push({ n: "①", bar: peak, title: t("선율의 리듬 ← 잎이 일하는 힘", "Melody rhythm ← leaf work"),
+    text: t(`${dd(0)} 광합성 100% → 음 ${f[0].meta.count}개. ${dd(peak)} ${pcOf("photo", peak)}% → 음 ${f[peak].meta.count}개, 쉼표 ${f[peak].meta.rests}개(힘든 날은 첫 박을 비우고 숨을 골라요).`,
+      `${dd(0)} photosynthesis 100% → ${f[0].meta.count} notes. ${dd(peak)} ${pcOf("photo", peak)}% → ${f[peak].meta.count} notes, ${f[peak].meta.rests} rests (hard days leave the downbeat empty).`) });
+  mark(peak, "lead", "①");
+
+  items.push({ n: "②", bar: firstDynChange, title: t(`셈여림 ← 숨구멍 (${optionLabel("cond", c.cond)})`, `Dynamics ← pores (${optionLabel("cond", c.cond)})`),
+    text: t(`숨구멍이 열린 만큼 세게: ${dd(0)} ${dyn(0)} → ${dd(peak)} 숨구멍 ${pcOf("cond", peak)}% → ${dyn(peak)}. 벌어지는 기호(<)는 다음 날 더 열림, 닫히는 기호(>)는 더 닫힘.`,
+      `Louder as pores open: ${dd(0)} ${dyn(0)} → ${dd(peak)} pores ${pcOf("cond", peak)}% → ${dyn(peak)}. < means more open tomorrow, > more closed.`) });
+  mark(firstDynChange, "lead", "②");
+
+  items.push({ n: "③", bar: 2, title: t(`음 길이 ← 물 (${optionLabel("water", c.water)})`, `Note length ← water (${optionLabel("water", c.water)})`),
+    text: c.water === "sustain"
+      ? t(`음이 다음 음까지 이어져요. 물은 14일 동안 ${Math.min(...f.map((_, d) => pcOf("water", d)))}~100%로 거의 변하지 않아서 길이 차이도 아주 작아요.`, `Notes ring into the next. Water stayed between ${Math.min(...f.map((_, d) => pcOf("water", d)))}% and 100%, so lengths barely change.`)
+      : t("물을 쓰지 않아서 음을 짧게 끊고, 남는 자리는 쉼표예요.", "Water not used: notes are cut short, the gaps are rests.") });
+  mark(2, "piano", "③");
+
+  items.push({ n: "④", bar: peak, title: t(`현악 화음의 두께 ← 엽록소 (${optionLabel("pigment", c.pigment)})`, `String thickness ← chlorophyll (${optionLabel("pigment", c.pigment)})`),
+    text: c.pigment === "on"
+      ? t(`${dd(0)} ${pad(0)}겹 → ${dd(peak)} 엽록소 ${pcOf("chl", peak)}% → ${pad(peak)}겹. 엽록소가 줄면 화음이 얇아져요.`, `${dd(0)} ${pad(0)} notes → ${dd(peak)} chlorophyll ${pcOf("chl", peak)}% → ${pad(peak)}. Less chlorophyll, thinner chord.`)
+      : t("엽록소를 쓰지 않아서 현악 화음은 늘 같은 두께예요.", "Chlorophyll not used: the strings keep one thickness.") });
+  mark(peak, "strings", "④");
+
+  items.push({ n: "⑤", bar: firstStress, title: t(`화음 기호 ← ${optionLabel("harmony", c.harmony)} · ${optionLabel("mode", c.mode)}`, `Chords ← ${optionLabel("harmony", c.harmony)} · ${optionLabel("mode", c.mode)}`),
+    text: c.harmony === "data"
+      ? t(`스트레스 지수가 오르면 긴장된 화음: ${dd(firstStress)} ${score.chords[firstStress]}, 가장 힘든 ${dd(peak)} ${score.chords[peak]}. 조표는 화음의 빛깔에서 와요.`, `Tension rises with stress: ${dd(firstStress)} ${score.chords[firstStress]}, hardest ${dd(peak)} ${score.chords[peak]}. The key signature comes from the colour.`)
+      : t("작가가 쓴 15개 화음을 따라가요. 조표는 화음의 빛깔에서 와요.", "Follows the author's 15 chords. The key signature comes from the colour.") });
+  mark(firstStress, "lead", "⑤");
+
+  items.push({ n: "⑥", bar: 0, title: t(`선율 단 ← 주인공 악기 (${optionLabel("lead", c.lead)})`, `Melody staff ← lead (${optionLabel("lead", c.lead)})`),
+    text: c.lead === "strings" ? t("현악기는 이음줄(곡선)로 음을 이어 불러요.", "Strings: notes joined by slurs.")
+      : c.lead === "glass" ? t("유리는 한 옥타브 위(8va)에서 울려요.", "Glass rings an octave higher (8va).")
+      : t("피아노는 음을 하나씩 또렷하게 짚어요.", "Piano: each note struck clearly.") });
+
+  if (firstRec > 0) {
+    items.push({ n: "⑦", bar: firstRec, title: t(`회복기 ← 나의 해석 (${optionLabel("story", c.story)})`, `Recovery ← your reading (${optionLabel("story", c.story)})`),
+      text: t(`${dd(firstRec)}부터 다시 나아져요. 선율이 머무는 높이와 세기의 흐름은 나의 해석을 따라요.`, `From ${dd(firstRec)} things improve. Where the melody rests and how loud it grows follow your reading.`) });
+    mark(firstRec, "lead", "⑦");
+  }
+  return { items, marks };
+}
+
 /* ── 오선지 악보 ── */
 function staffSection(config, title) {
+  const memo = staffMemo(config);
   return `
     <section class="staff" id="staff" data-title="${esc(title || "")}">
       <div class="staff-head">
@@ -1435,9 +1497,12 @@ function staffSection(config, title) {
         <button type="button" class="secondary" id="printStaff">${t("악보 인쇄하기", "Print the score")}</button>
       </div>
       <p class="q-help">${t(
-        "한 마디가 하루예요. 위에서부터 선율 · 피아노 · 저음(첼로). 마디 위 글자는 그날의 화음이에요. 재생하면 지금 마디에 연두색 띠가 지나가요.",
-        "One bar is one day. From the top: melody · piano · bass (cello). Letters above the bars are that day's chords. During playback a lime band marks the current bar."
+        "한 마디가 하루예요. 위에서부터 선율 · 피아노 · 현악 · 저음(첼로). 메모 번호(①~⑦)는 악보 속 같은 번호 자리를 가리켜요. 재생하면 지금 마디에 연두색 띠가 지나가요.",
+        "One bar is one day. From the top: melody · piano · strings · bass (cello). Memo numbers (①–⑦) point to the same numbers in the score. During playback a lime band marks the current bar."
       )}</p>
+      <ol class="staff-memo" aria-label="${t("이 악보에 담긴 나의 선택", "How your choices appear in this score")}">
+        ${memo.items.map(m => `<li><b>${m.n}</b><div><strong>${esc(m.title)}</strong><span>${esc(m.text)}</span></div></li>`).join("")}
+      </ol>
       <div class="staff-paper" id="staffPaper" aria-label="${t("오선지 악보", "Sheet music")}"><p class="dim">${t("악보를 그리는 중…", "Drawing the score…")}</p></div>
       <p class="staff-note">${t(
         "악보는 8분음표 단위로 정리했어요. 실제 소리에는 사람이 연주하듯 아주 작은 박자 흔들림과 유리음 반짝임, 숨소리가 더 들어 있어요.",
@@ -1456,7 +1521,7 @@ async function drawStaff(config) {
   staffKey = key;
   try {
     const title = ($("#staff") && $("#staff").dataset.title) || "Plantune";
-    await Notation.render(el, E.build(E.normalize(config)), { perLine, title });
+    await Notation.render(el, E.build(E.normalize(config)), { perLine, title, marks: staffMemo(config).marks });
   } catch {
     staffKey = null;
     el.innerHTML = `<p class="dim">${t("악보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", "Couldn't load the score. Check your connection.")}</p>`;
@@ -1978,6 +2043,34 @@ function refreshScore(config) {
 
 matchMedia("(max-width: 700px)").addEventListener("change", () => { if ($("#staffPaper")) drawStaff(currentScoreConfig()); });
 
+function doPrintStaff() {
+    const paper = $("#staffPaper svg");
+    if (!paper) return;
+    const c = E.normalize(currentScoreConfig());
+    const sheet = document.createElement("div");
+    sheet.id = "printSheet";
+    const who = state.view === "page" && state.record ? state.record.nickname : state.nickname;
+    sheet.innerHTML = `
+      <header><b>PLANTUNE</b><span>${esc(who ? t(`${who}님의 악보`, `${who}'s score`) : t("나의 악보", "My score"))} · ${new Date().toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB")}</span></header>
+      <p class="ps-sub">${esc(tx(C.GROUPS[c.group].short))} · ${esc(optionLabel("photo", c.photo))} · ${esc(optionLabel("cond", c.cond))} · ${esc(optionLabel("mode", c.mode))} · ${esc(optionLabel("lead", c.lead))} · ${esc(optionLabel("story", c.story))}</p>`;
+    const clone = paper.cloneNode(true);
+    clone.querySelectorAll(".now-band").forEach(n => n.remove());
+    clone.querySelectorAll(".now-bar").forEach(n => n.classList.remove("now-bar"));
+    clone.removeAttribute("style");          // abcjs 반응형 svg는 absolute라 인쇄 흐름에서 빼요
+    clone.removeAttribute("height");
+    clone.setAttribute("width", "100%");
+    sheet.appendChild(clone);
+    const foot = document.createElement("footer");
+    foot.textContent = t("한 마디 = 하루 · 데이터: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)", "One bar = one day · Data: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)");
+    sheet.appendChild(foot);
+    document.body.appendChild(sheet);
+    document.body.classList.add("print-staff");
+    const done = () => { document.body.classList.remove("print-staff"); sheet.remove(); removeEventListener("afterprint", done); };
+    addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1500);
+  }
+
 function currentScoreConfig() {
   return state.view === "page" && state.record ? E.normalize(state.record.config) : state.config;
 }
@@ -2092,33 +2185,7 @@ function bind() {
     setTimeout(done, 1500);
   });
 
-  onClick("#printStaff", () => {
-    const paper = $("#staffPaper svg");
-    if (!paper) return;
-    const c = E.normalize(currentScoreConfig());
-    const sheet = document.createElement("div");
-    sheet.id = "printSheet";
-    const who = state.view === "page" && state.record ? state.record.nickname : state.nickname;
-    sheet.innerHTML = `
-      <header><b>PLANTUNE</b><span>${esc(who ? t(`${who}님의 악보`, `${who}'s score`) : t("나의 악보", "My score"))} · ${new Date().toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB")}</span></header>
-      <p class="ps-sub">${esc(tx(C.GROUPS[c.group].short))} · ${esc(optionLabel("photo", c.photo))} · ${esc(optionLabel("cond", c.cond))} · ${esc(optionLabel("mode", c.mode))} · ${esc(optionLabel("lead", c.lead))} · ${esc(optionLabel("story", c.story))}</p>`;
-    const clone = paper.cloneNode(true);
-    clone.querySelectorAll(".now-band").forEach(n => n.remove());
-    clone.querySelectorAll(".now-bar").forEach(n => n.classList.remove("now-bar"));
-    clone.removeAttribute("style");          // abcjs 반응형 svg는 absolute라 인쇄 흐름에서 빼요
-    clone.removeAttribute("height");
-    clone.setAttribute("width", "100%");
-    sheet.appendChild(clone);
-    const foot = document.createElement("footer");
-    foot.textContent = t("한 마디 = 하루 · 데이터: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)", "One bar = one day · Data: Van Wittenberghe et al., PHOTOFLUX (Zenodo 12800065)");
-    sheet.appendChild(foot);
-    document.body.appendChild(sheet);
-    document.body.classList.add("print-staff");
-    const done = () => { document.body.classList.remove("print-staff"); sheet.remove(); removeEventListener("afterprint", done); };
-    addEventListener("afterprint", done);
-    window.print();
-    setTimeout(done, 1500);
-  });
+  onClick("#printStaff", doPrintStaff);
 
   onClick("#keepMine", () => {
     if (!state.record) return;

@@ -1082,3 +1082,14 @@ input, select, textarea { font-size: max(16px, 1em); }
   .journal .receipt { grid-template-columns: 1fr; }
   .journal .receipt div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 }
+
+/* 악보 메모 */
+.staff-memo { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin: 10px 0 12px; padding: 0; list-style: none; }
+.staff-memo li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 2px solid var(--ink); background: #fbffd9; box-shadow: 3px 3px 0 var(--ink); }
+.staff-memo li:nth-child(3n+2) { background: #ffe9e1; }
+.staff-memo li:nth-child(3n) { background: var(--white); }
+.staff-memo b { font-family: var(--mono); font-size: 18px; line-height: 1; }
+.staff-memo strong { display: block; font-size: 14px; line-height: 1.35; }
+.staff-memo span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: #333; }
+.staff-paper .abcjs-annotation { fill: var(--tomato); font-weight: 700; }
+@media print { .staff-memo li { box-shadow: none; } }
