@@ -1093,3 +1093,53 @@ input, select, textarea { font-size: max(16px, 1em); }
 .staff-memo span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: #333; }
 .staff-paper .abcjs-annotation { fill: var(--tomato); font-weight: 700; }
 @media print { .staff-memo li { box-shadow: none; } }
+
+/* ── 공동 작곡가 크레딧 ── */
+.credits { display: grid; gap: 8px; }
+.cr-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0; font-size: 17px; }
+.cr-line b { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.cr-line span { font-weight: 500; padding: 1px 8px; border: 2px solid var(--ink); }
+.cr-line .cr-tomato { background: var(--tomato); color: var(--white); }
+.cr-line .cr-you { background: var(--lime); }
+.cr-line .cr-author { background: var(--ink); color: var(--white); }
+.cr-bar { display: flex; height: 22px; border: var(--line); background: var(--white); }
+.cr-bar i { display: block; height: 100%; }
+.cr-bar i + i { border-left: 2px solid var(--ink); }
+.cr-bar .cr-tomato { background: var(--tomato); }
+.cr-bar .cr-you { background: var(--lime); }
+.cr-bar .cr-author { background: var(--ink); }
+.cr-detail { border: var(--hair); background: var(--white); padding: 8px 12px; }
+.cr-detail summary { cursor: pointer; font-family: var(--mono); font-size: 13px; }
+.cr-detail p { margin: 8px 0; font-size: 13px; color: var(--grey); }
+.cr-detail ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 18px; }
+.cr-detail li { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: 8px; padding: 6px 0; border-top: var(--hair); }
+.cr-detail li span { grid-row: span 2; font-style: normal; }
+.cr-detail li i { font-style: normal; font-size: 15px; margin-right: 2px; }
+.cr-detail li b { font-size: 14px; font-weight: 500; }
+.cr-detail li small { font-size: 12px; color: var(--grey); }
+.cr-detail i.cr-tomato { color: var(--tomato); }
+.cr-detail i.cr-you { color: #8aa400; }
+.cr-detail i.cr-author { color: var(--ink); }
+
+/* ── 가능했던 1,944곡 ── */
+.field-1944 h3 { margin-top: 0; }
+.field-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.field-panels figure { margin: 0; border: var(--line); background: var(--white); padding: 8px; }
+.field-panels figure.on { box-shadow: 4px 4px 0 var(--tomato); }
+.field-panels svg { display: block; width: 100%; height: auto; }
+.field-panels figcaption { margin-top: 6px; font-family: var(--mono); font-size: 12px; }
+.field-panels .f-empty { fill: #ececec; }
+.field-panels .f-other { fill: var(--ink); }
+.field-panels .f-me { fill: var(--tomato); stroke: var(--ink); stroke-width: 1.5; }
+.j-abstract p { max-width: 70ch; padding: 12px 14px; border: var(--line); background: var(--white); font-size: 16px; line-height: 1.75; }
+.j-abstract h2 span { min-width: 52px; }
+@media (max-width: 700px) {
+  .field-panels { grid-template-columns: 1fr; }
+  .field-panels figure { max-width: 320px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-panels .f-me { animation: me-blink 1.6s steps(2, end) 3; }
+  @keyframes me-blink { 50% { fill: var(--lime); } }
+}
+.cr-detail .cr-chip { display: inline-block; width: 28px; height: 14px; margin-top: 3px; border: 2px solid var(--ink); }
+.cr-detail li span { grid-row: span 2; }
