@@ -258,5 +258,5 @@ window.Store = (() => {
     return { exportedAt: new Date().toISOString(), records: read(LOCAL_KEY), pending: read(PENDING_KEY) };
   }
 
-  return { save, get, list, stats, decode, encode, pageLink, exportLocal, shelf, keep, unkeep, inShelf, keyOf, connected: () => Boolean(endpoint()) };
+  return { localRecords: () => read(LOCAL_KEY), save, get, list, stats, decode, encode, pageLink, exportLocal, shelf, keep, unkeep, inShelf, keyOf, connected: () => Boolean(endpoint()) };
 })();
