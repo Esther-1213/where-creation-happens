@@ -1219,9 +1219,29 @@ window.ScoreEngine = (() => {
   let token = 0;
   let volumeDb = -6;
 
+  // 아이폰은 무음 스위치가 켜져 있으면 Web Audio 소리를 막아요.
+  // 소리를 '재생(미디어)'으로 다루라고 알려 주고, 오래된 iOS에는 무음 오디오 태그를 함께 틀어 둬요.
+  let sessionAudio = null;
+  function wakeMediaSession() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* unsupported */ }
+    try {
+      if (!sessionAudio) {
+        sessionAudio = document.createElement("audio");
+        sessionAudio.setAttribute("playsinline", "");
+        sessionAudio.loop = true;
+        // 0.5초 무음 WAV
+        sessionAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==";
+        sessionAudio.volume = 0.01;
+      }
+      const p = sessionAudio.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch { /* ignore */ }
+  }
+
   function unlock() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return Promise.reject(new Error("Web Audio unavailable"));
+    wakeMediaSession();
 
     if (!context) {
       // 가능하면 렌더와 같은 44.1kHz로 열고, 안 되는 기기는 기본값으로
@@ -1239,7 +1259,8 @@ window.ScoreEngine = (() => {
       output.connect(analyser);
       analyser.connect(context.destination);
     }
-    return context.resume();
+    // 앱을 잠깐 나갔다 오면(iOS 'interrupted') 다시 깨워요
+    return context.state === "running" ? Promise.resolve() : context.resume();
   }
 
   function setVolume(decibels) {
@@ -1255,10 +1276,20 @@ window.ScoreEngine = (() => {
   }
 
   // 실시간 합성 재생: 질문 화면의 미리듣기용. from(초)부터 limit(초)만큼.
+  // 피아노 샘플을 아직 받는 중이면(느린 모바일 망) 기다리지 않고 합성 피아노로 바로 시작해요.
+  let synthCache = null;
+  function quickPiano() {
+    if (pianoReady) return Promise.resolve(pianoReady);
+    const ready = preparePiano().then(s => (pianoReady = s));
+    const fallback = new Promise(resolve => setTimeout(() => resolve(null), 700));
+    return Promise.race([ready, fallback]).then(s => s || (synthCache = synthCache || synthPiano()));
+  }
+  let pianoReady = null;
+
   async function play(input, options = {}) {
     const mine = ++token;
     await unlock();
-    const samples = await preparePiano();
+    const samples = await quickPiano();
     if (mine !== token) throw new Error("cancelled");
 
     stop();
