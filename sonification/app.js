@@ -637,7 +637,7 @@ function flowView() {
     foot: `
       <button type="button" class="secondary" id="prev">← ${state.step ? t("이전", "Back") : t("처음으로", "Home")}</button>
       <button type="button" class="primary" id="next" ${answered ? "" : "disabled"}>
-        ${last ? t("실험 결과 보기", "See the result") : t("다음", "Next")} →
+        ${last ? t("나의 악보 만들기", "Make my score") : t("다음", "Next")} →
       </button>`
   });
 }
@@ -1470,7 +1470,7 @@ function creditsBlock(config, name, { detail = true } = {}) {
   const { pct, parts } = credits(c);
   const who = {
     tomato: t(`${tx(C.GROUPS[c.group].short)} 토마토`, `${tx(C.GROUPS[c.group].short)} tomato`),
-    you: name || t("연구원", "Researcher"),
+    you: name || t("연구자", "Researcher"),
     author: t("작가", "Author")
   };
   const COL = { tomato: "var(--tomato)", you: "var(--lime)", author: "var(--ink)" };
@@ -1653,7 +1653,7 @@ function resultView() {
     body: `
       ${scorePanel(c, {
         title: storyTitle(c),
-        sub: t("실험 결과", "Result"),
+        sub: t("나의 악보", "My score"),
         live: true
       })}
 
@@ -1762,11 +1762,7 @@ function pageView() {
 function journalView(rec) {
   const c = E.normalize(rec.config);
   const g = C.GROUPS[c.group];
-  const name = rec.nickname || t("이름 없는 연구원", "Unnamed researcher");
-  const cr = credits(c).pct;
-  const peakDay = (() => { let best = 0, bi = 0; for (let d = 0; d < 15; d++) { const v = E.stressIndex(c.group, d); if (v > best) { best = v; bi = d; } } return bi; })();
-  const photoPeak = Math.round((estimateAt(c.group, peakDay).point.photo.mean / pts0().photo.mean) * 100);
-  function pts0() { return PLANT_DATA.groups[c.group][0]; }
+  const name = rec.nickname || t("이름 없는 연구자", "Unnamed researcher");
   const when = rec.createdAt ? new Date(rec.createdAt) : null;
   const date = when ? when.toLocaleDateString(lang === "ko" ? "ko-KR" : "en-GB", { year: "numeric", month: "long", day: "numeric" }) : "—";
   const code = (rec.id && !String(rec.id).startsWith("l") ? String(rec.id) : Store.encode(rec)).replace(/[^0-9a-z]/gi, "").slice(0, 7).toUpperCase();
@@ -1803,52 +1799,44 @@ function journalView(rec) {
       <div class="j-mast"><b>PLANTUNE</b><span>${t("연구일지", "Research journal")} · No. ${esc(code)}</span></div>
       <h1 class="j-title">${esc(title)}</h1>
       <dl class="j-meta">
-        <div><dt>${t("연구원", "Researcher")}</dt><dd>${esc(name)}</dd></div>
+        <div><dt>${t("연구자", "Researcher")}</dt><dd>${esc(name)}</dd></div>
         <div><dt>${t("날짜", "Date")}</dt><dd>${esc(date)}</dd></div>
         <div><dt>${t("표본", "Specimen")}</dt><dd>${esc(tx(g.short))}</dd></div>
         <div><dt>${t("관찰 기간", "Period")}</dt><dd>${t("14일 · 15마디", "14 days · 15 bars")}</dd></div>
       </dl>
     </header>
 
-    <section class="j-sec j-abstract">
-      <h2><span>초록</span>${t("요약", "Abstract")}</h2>
-      <p>${t(
-        `${tx(g.short)} 토마토의 14일 생리 기록을 12개의 변수로 소리에 옮겼다. 가장 힘든 날(D${String(peakDay).padStart(2, "0")}) 광합성은 처음의 ${photoPeak}%였고, 곡에서는 선율의 음이 줄고 쉼표가 늘었다. 이 곡의 작곡 몫은 토마토 ${cr.tomato}%, 연구원 ${cr.you}%, 작가 ${cr.author}%로 나뉘었다.`,
-        `Fourteen days of the ${tx(g.short).toLowerCase()} tomato's physiology were turned into sound through 12 variables. On the hardest day (D${String(peakDay).padStart(2, "0")}) photosynthesis was ${photoPeak}% of day 0; in the piece the melody thinned and rests grew. Composition shares: tomato ${cr.tomato}%, researcher ${cr.you}%, author ${cr.author}%.`
-      )}</p>
-    </section>
-
     <section class="j-sec j-question">
-      <h2><span>01</span>${t("연구 질문과 가설", "Question and hypothesis")}</h2>
+      <h2><span>01</span>${t("연구 질문", "Research question")}</h2>
       <p class="j-big">${t("창작은 어디에서 일어날까?", "Where does creation happen?")}</p>
       <div class="j-hyp">
-        <div><small>${t("실험 전 · 가설", "Before · hypothesis")}</small>${vote(rec.before)}</div>
+        <div><small>${t("체험 전 · 가설", "Before · hypothesis")}</small>${vote(rec.before)}</div>
         <span class="j-arrow" aria-hidden="true">→</span>
-        <div class="${changed ? "changed" : ""}"><small>${t("실험 후 · 결론", "After · conclusion")}</small>${vote(rec.after)}</div>
+        <div class="${changed ? "changed" : ""}"><small>${t("체험 후 · 결론", "After · conclusion")}</small>${vote(rec.after)}</div>
       </div>
-      ${changed ? `<p class="j-note">${t("가설이 기각되었다. 실험 중에 생각이 옮겨 갔다.", "Hypothesis rejected: the view moved during the experiment.")}</p>` : has(rec.before) && has(rec.after) ? `<p class="j-note">${t("가설이 유지되었다.", "Hypothesis held.")}</p>` : ""}
+      ${changed ? `<p class="j-note">${t("체험하는 동안 생각이 바뀌었어요.", "Your view changed along the way.")}</p>` : has(rec.before) && has(rec.after) ? `<p class="j-note">${t("체험 뒤에도 생각이 그대로였어요.", "Your view held after the experience.")}</p>` : ""}
     </section>
 
     <section class="j-sec">
-      <h2><span>02</span>${t("표본", "Specimen")}</h2>
+      <h2><span>02</span>${t("관찰 대상", "Specimen")}</h2>
       <p>${esc(tx(g.label))}. ${esc(tx(g.story))}</p>
       <div class="j-specimen">${specimen}</div>
     </section>
 
     <section class="j-sec">
-      <h2><span>03</span>${t("방법 · 변수 설정", "Method · variables")}</h2>
+      <h2><span>03</span>${t("실험 조건 · 내가 정한 규칙", "Conditions · the rules I chose")}</h2>
       ${receipt(c)}
     </section>
 
     <section class="j-sec">
-      <h2><span>04</span>${t("결과 · 14일 관찰", "Results · 14 days")}</h2>
+      <h2><span>04</span>${t("관찰 기록 · 14일", "Observation log · 14 days")}</h2>
       <ol class="j-strip">${strip}</ol>
       <p class="j-legend"><i class="ph-start"></i>${t("처음", "Start")} <i class="ph-stress"></i>${t("힘든 시기", "Hard days")} <i class="ph-recovery"></i>${t("회복기", "Recovery")} · ${t("굵은 날짜 = 실제로 잰 날, 칸 안 글자 = 그날의 화음", "Bold = measured day, text = that day's chord")}</p>
       ${explain(c, r && r.analysis)}
     </section>
 
     <section class="j-sec">
-      <h2><span>05</span>${t("결과 · 곡과 악보", "Results · the piece and its score")}</h2>
+      <h2><span>05</span>${t("토마토가 남긴 곡", "The piece the tomato left")}</h2>
       <div class="player">
         <button type="button" class="primary big play-main" id="playFull">▶ ${t("듣기", "Play")}</button>
         <span class="ptime" id="ptime">0:00 / ${fmt(duration)}</span>
@@ -1863,17 +1851,17 @@ function journalView(rec) {
     </section>
 
     <section class="j-sec">
-      <h2><span>06</span>${t("고찰 · 창작은 어디에서 일어났나", "Discussion · where creation happened")}</h2>
+      <h2><span>06</span>${t("이 곡을 만든 셋", "Who made this piece")}</h2>
       ${creditsBlock(c, rec.nickname)}
       <p>${t(
-        `가설은 '${has(rec.before) ? tx(C.VOTE[rec.before].label) : "—"}', 검증 뒤 결론은 '${has(rec.after) ? tx(C.VOTE[rec.after].label) : "—"}'.`,
-        `Hypothesis '${has(rec.before) ? tx(C.VOTE[rec.before].label) : "—"}', conclusion after testing '${has(rec.after) ? tx(C.VOTE[rec.after].label) : "—"}'.`
+        "토마토의 데이터, 연구자의 선택, 작가의 규칙이 이 곡을 함께 만들었어요.",
+        "The tomato's data, the researcher's choices and the author's rules made this piece together."
       )}</p>
       ${possibleField(c, (() => { try { return Store.localRecords(); } catch { return []; } })())}
     </section>
 
     <section class="j-sec j-keep">
-      <h2><span>07</span>${t("보관", "Keep it")}</h2>
+      <h2><span>07</span>${t("보관하기", "Keep it")}</h2>
       <div class="actions">
         ${Store.inShelf(rec)
           ? `<a class="secondary big as-btn" href="#mine">${t("담았어요 · 내 악보함 열기", "Kept · Open My scores")}</a>`
