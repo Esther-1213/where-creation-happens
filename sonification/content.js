@@ -132,21 +132,21 @@ window.CONTENT = (() => {
     {
       id: "before",
       kind: "vote",
-      chapter: L("가설 세우기", "Hypothesis"),
+      chapter: L("시작하기 전에", "Before you begin"),
       question: L(
         "AI도 음악을 만드는 지금, 창작에서 가장 중요한 건 무엇일까요?",
         "Now that AI can make music for you, what matters most to you in creating something?"
       ),
       help: L(
-        "지금의 생각이 이 실험의 가설이 됩니다. 끝에서 같은 질문으로 검증합니다.",
-        "Your answer now is the hypothesis. The same question tests it at the end."
+        "먼저 떠오르는 것 하나. 끝에서 같은 질문을 한 번 더 합니다.",
+        "Pick the first one that comes to mind. The same question returns at the end."
       )
     },
     {
       id: "group",
       kind: "group",
-      chapter: L("표본 고르기", "Specimen"),
-      question: L("어느 토마토를 표본으로 쓸까요?", "Whose fourteen days would you like to hear?"),
+      chapter: L("식물 고르기", "Choose a plant"),
+      question: L("어느 토마토의 14일을 들을까요?", "Whose fourteen days would you like to hear?"),
       help: L(
         "실제 실험에서 세 그루의 토마토를 14일 동안 쟀습니다. 고른 토마토의 기록이 곡의 재료가 됩니다.",
         "In a real experiment, tomatoes under three conditions were measured for 14 days. The one you pick becomes the material of your piece."
@@ -155,7 +155,7 @@ window.CONTENT = (() => {
     {
       id: "meet",
       kind: "explain",
-      chapter: L("표본 관찰", "Observe"),
+      chapter: L("식물 만나기", "Meet the plant"),
       question: L("이 토마토의 14일", "What happened to this plant over 14 days?"),
       help: L(
         "곡을 만들기 전에 기록부터. 이 숫자들이 다음 질문에서 소리가 됩니다.",
@@ -165,7 +165,7 @@ window.CONTENT = (() => {
     {
       id: "tempo",
       kind: "choice",
-      chapter: L("변수 설정 · 뼈대", "Variable · frame"),
+      chapter: L("곡의 뼈대", "The frame"),
       question: L("14일을 어떤 속도로 지나갈까요?", "At what pace should the 14 days pass?"),
       help: L(
         "하루가 한 마디. 속도가 곡의 길이를 정합니다.",
@@ -181,7 +181,7 @@ window.CONTENT = (() => {
     {
       id: "mode",
       kind: "choice",
-      chapter: L("변수 설정 · 뼈대", "Variable · frame"),
+      chapter: L("곡의 뼈대", "The frame"),
       question: L("화음의 빛깔은?", "What colour of harmony should it have?"),
       help: L(
         "같은 데이터도 음계가 바뀌면 다르게 들립니다. 어느 음계도 회복을 밝은 결말로 정해 두지 않았습니다.",
@@ -197,7 +197,7 @@ window.CONTENT = (() => {
     {
       id: "harmony",
       kind: "choice",
-      chapter: L("변수 설정 · 뼈대", "Variable · frame"),
+      chapter: L("곡의 뼈대", "The frame"),
       question: L("화음은 누가 고를까요?", "Who should decide how the harmony moves?"),
       help: L(
         "데이터에 맡기면 스트레스 지수가 높은 날일수록 긴장된 화음이, 나아지는 날에는 풀리는 화음이 옵니다. '긴장 = 힘듦'은 음악이 만든 관습이라, 데이터를 그대로 듣는다기보다 은유에 가깝습니다.",
@@ -213,7 +213,7 @@ window.CONTENT = (() => {
       id: "photo",
       kind: "choice",
       term: "photo",
-      chapter: L("변수 설정 · 데이터", "Variable · data"),
+      chapter: L("데이터를 소리로", "Data into sound"),
       question: L("잎이 일하는 힘은 어떤 소리로?", "How should we hear the leaf working?"),
       preview: [4, 4],
       options: {
@@ -226,7 +226,7 @@ window.CONTENT = (() => {
       id: "cond",
       kind: "choice",
       term: "cond",
-      chapter: L("변수 설정 · 데이터", "Variable · data"),
+      chapter: L("데이터를 소리로", "Data into sound"),
       question: L("숨구멍이 열리고 닫히는 것은?", "How should we hear the pores opening and closing?"),
       preview: [4, 4],
       options: {
@@ -239,7 +239,7 @@ window.CONTENT = (() => {
       id: "water",
       kind: "choice",
       term: "water",
-      chapter: L("변수 설정 · 데이터", "Variable · data"),
+      chapter: L("데이터를 소리로", "Data into sound"),
       question: L("머금은 물은?", "How should we hear the water the plant holds?"),
       preview: [4, 4],
       options: {
@@ -251,7 +251,7 @@ window.CONTENT = (() => {
       id: "pigment",
       kind: "choice",
       term: "pigment",
-      chapter: L("변수 설정 · 데이터", "Variable · data"),
+      chapter: L("데이터를 소리로", "Data into sound"),
       question: L("잎의 색소를 소리에 넣을까요?", "Should the leaf's colours colour the sound?"),
       preview: [0, 4],
       options: {
@@ -262,7 +262,7 @@ window.CONTENT = (() => {
     {
       id: "lead",
       kind: "choice",
-      chapter: L("변수 설정 · 악기", "Variable · voice"),
+      chapter: L("목소리 고르기", "Choose a voice"),
       question: L("선율은 어떤 악기로?", "Who should sing the plant's melody?"),
       help: L(
         "선율의 리듬과 높이는 잎이 일하는 힘을 따라갑니다.",
@@ -278,7 +278,7 @@ window.CONTENT = (() => {
     {
       id: "story",
       kind: "choice",
-      chapter: L("변수 설정 · 해석", "Variable · reading"),
+      chapter: L("나의 해석", "Your reading"),
       question: L("이 변화를 어떻게 읽을까요?", "What story would you give this plant's change?"),
       help: L(
         "식물이 실제로 그렇게 느꼈다는 뜻은 아닙니다. 고른 해석이 곡의 흐름을 바꿉니다.",
