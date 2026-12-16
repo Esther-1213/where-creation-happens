@@ -18,11 +18,11 @@ window.CONTENT = (() => {
       term: L("순광합성률", "Net photosynthesis rate"),
       unit: "µmol CO₂ m⁻² s⁻¹",
       what: L(
-        "잎이 햇빛과 이산화탄소로 양분을 만드는 속도. 값이 클수록 잎이 바쁘게 일한다.",
+        "잎이 햇빛과 이산화탄소로 양분을 만드는 속도. 값이 클수록 잎이 바쁘게 일합니다.",
         "How fast the leaf turns sunlight and carbon dioxide into food. A bigger number means the plant is busy working."
       ),
       why: L(
-        "물이나 영양이 모자라면 잎은 일을 줄인다. 가뭄 토마토는 7일째에 처음의 3분의 1까지 느려졌다.",
+        "물이나 영양이 모자라면 잎은 일을 줄입니다. 가뭄 토마토는 7일째에 처음의 3분의 1까지 느려졌습니다.",
         "Short of water or nutrients, the leaf slows down. The drought tomato fell to a third of its day-0 pace by day 7."
       )
     },
@@ -31,11 +31,11 @@ window.CONTENT = (() => {
       term: L("기공전도도", "Stomatal conductance"),
       unit: "mol m⁻² s⁻¹",
       what: L(
-        "잎 뒷면의 작은 숨구멍, 기공. 이곳으로 공기가 들어오고 수증기가 나간다.",
+        "잎 뒷면의 작은 숨구멍, 기공. 이곳으로 공기가 들어오고 수증기가 나갑니다.",
         "The underside of a leaf is covered in tiny pores called stomata. Air comes in and water vapour goes out through them."
       ),
       why: L(
-        "가물면 식물은 물을 아끼려고 기공을 닫는다. 대신 이산화탄소도 덜 들어와 양분을 덜 만든다.",
+        "가물면 식물은 물을 아끼려고 기공을 닫습니다. 대신 이산화탄소도 덜 들어와 양분을 덜 만듭니다.",
         "In drought the plant closes its pores to save water. Less carbon dioxide gets in, so it makes less food."
       )
     },
@@ -44,11 +44,11 @@ window.CONTENT = (() => {
       term: L("지상부 수분 질량 비율", "Shoot water mass fraction"),
       unit: "(FW − DW) / FW",
       what: L(
-        "줄기와 잎 무게 중 물의 비율. 생 무게와 말린 무게를 비교해 구한다.",
+        "줄기와 잎 무게 중 물의 비율. 생 무게와 말린 무게를 비교해 구합니다.",
         "The share of a shoot's weight that is water, found by comparing its fresh and dried weight."
       ),
       why: L(
-        "토마토의 줄기와 잎은 90% 가까이가 물이다. 이 실험에서는 14일 동안 7% 안쪽으로만 움직였다.",
+        "토마토의 줄기와 잎은 90% 가까이가 물입니다. 이 실험에서는 14일 동안 7% 안쪽으로만 움직였습니다.",
         "Tomato shoots are nearly 90% water. In this experiment it moved by less than 7% over 14 days."
       )
     },
@@ -57,11 +57,11 @@ window.CONTENT = (() => {
       term: L("엽록소 a·b, β카로틴", "Chlorophyll a, b and β-carotene"),
       unit: "nmol cm⁻²",
       what: L(
-        "엽록소 a는 햇빛을 받는 청록색 색소, 엽록소 b는 그것을 돕는 연두색 색소, β카로틴은 강한 빛을 막는 주황색 색소다.",
+        "엽록소 a는 햇빛을 받는 청록색 색소, 엽록소 b는 그것을 돕는 연두색 색소, β카로틴은 강한 빛을 막는 주황색 색소입니다.",
         "Chlorophyll a catches sunlight (blue-green), chlorophyll b helps it (yellow-green), and β-carotene shields the leaf from strong light (orange)."
       ),
       why: L(
-        "질소가 모자라면 엽록소가 먼저 줄어 잎이 옅어진다. 소리에는 엽록소 a만 쓰며, 현악기 화음의 두께가 된다.",
+        "질소가 모자라면 엽록소가 먼저 줄어 잎이 옅어집니다. 소리에는 엽록소 a만 쓰며, 현악기 화음의 두께가 됩니다.",
         "Short of nitrogen, chlorophyll drops first and the leaf turns pale. Only chlorophyll a is used in the sound, as the thickness of the string chords."
       )
     },
@@ -70,11 +70,11 @@ window.CONTENT = (() => {
       term: L("비광화학적 소광 (NPQ)", "Non-photochemical quenching (NPQ)"),
       unit: "NPQ",
       what: L(
-        "받은 빛을 다 쓰지 못한 잎은 남는 빛을 열로 흘려보내 스스로를 지킨다. NPQ는 그 보호 장치가 얼마나 세게 도는지 보여 준다.",
+        "받은 빛을 다 쓰지 못한 잎은 남는 빛을 열로 흘려보내 스스로를 지킵니다. NPQ는 그 보호 장치가 얼마나 세게 도는지 보여 줍니다.",
         "When a leaf can't use all the light it receives, it sheds the extra as heat so it isn't damaged. NPQ shows how hard that safety valve is working."
       ),
       why: L(
-        "광합성이 줄어 빛이 남을수록 NPQ가 오른다. 소리에서는 높은 유리음의 반짝임이 된다.",
+        "광합성이 줄어 빛이 남을수록 NPQ가 오릅니다. 소리에서는 높은 유리음의 반짝임이 됩니다.",
         "The less light photosynthesis can use, the higher NPQ climbs. In the sound it becomes the shimmer of the high glass."
       )
     },
@@ -87,7 +87,7 @@ window.CONTENT = (() => {
         "The share of the plant's dry weight that is root."
       ),
       why: L(
-        "물이 모자라면 식물은 뿌리에 더 투자하기도 한다. 이 값은 첼로의 세기가 된다. 작가가 고정한 연결이다.",
+        "물이 모자라면 식물은 뿌리에 더 투자하기도 합니다. 이 값은 첼로의 세기가 됩니다. 작가가 고정한 연결입니다.",
         "When water is short, plants may invest more in roots to find it. The author fixed this value to the cello's volume."
       )
     }
@@ -101,7 +101,7 @@ window.CONTENT = (() => {
       label: L("가뭄을 겪은 토마토", "The tomato that went through drought"),
       short: L("가뭄", "Drought"),
       story: L(
-        "7일 동안 물을 받지 못했다. 7일째부터 다시 물을 주었다.",
+        "7일 동안 물을 받지 못했습니다. 7일째부터 다시 물을 주었습니다.",
         "No water for seven days, then watered again from day 7."
       )
     },
@@ -109,7 +109,7 @@ window.CONTENT = (() => {
       label: L("영양이 부족했던 토마토", "The tomato that lacked nutrients"),
       short: L("질소 결핍", "Nitrogen deficiency"),
       story: L(
-        "자라는 데 필요한 질소가 모자랐다. 7일째부터 다시 채웠다.",
+        "자라는 데 필요한 질소가 모자랐습니다. 7일째부터 다시 채웠습니다.",
         "It lacked nitrogen, a nutrient it needs to grow. From day 7 it was restored."
       )
     },
@@ -117,7 +117,7 @@ window.CONTENT = (() => {
       label: L("평소처럼 돌본 토마토", "The tomato cared for as usual"),
       short: L("대조군", "Control"),
       story: L(
-        "물과 영양을 평소대로 받았다. 나머지 두 그루와 비교하는 기준이다.",
+        "물과 영양을 평소대로 받았습니다. 나머지 두 그루와 비교하는 기준입니다.",
         "Normal water and nutrients. The baseline for the other two."
       )
     }
@@ -217,8 +217,8 @@ window.CONTENT = (() => {
       question: L("잎이 일하는 힘은 어떤 소리로?", "How should we hear the leaf working?"),
       preview: [4, 4],
       options: {
-        pitch: { label: L("음의 높이로", "As pitch"), detail: L("바쁠수록 높게. 지친 날 선율이 내려앉는다.", "Busier is higher. On tired days the melody sinks.") },
-        invert: { label: L("거꾸로 된 높이로", "As inverted pitch"), detail: L("바쁠수록 낮게. 힘든 날 오히려 떠오른다. 흔히 기대하는 방향의 반대.", "Busier is lower. Hard days rise instead, the opposite of what most people expect.") },
+        pitch: { label: L("음의 높이로", "As pitch"), detail: L("바쁠수록 높게. 지친 날 선율이 내려앉습니다.", "Busier is higher. On tired days the melody sinks.") },
+        invert: { label: L("거꾸로 된 높이로", "As inverted pitch"), detail: L("바쁠수록 낮게. 힘든 날 오히려 떠오릅니다. 흔히 기대하는 방향의 반대.", "Busier is lower. Hard days rise instead, the opposite of what most people expect.") },
         density: { label: L("음의 개수로", "As number of notes"), detail: L("바쁠수록 피아노 음이 촘촘하게.", "Busier means denser piano.") }
       }
     },
@@ -231,8 +231,8 @@ window.CONTENT = (() => {
       preview: [4, 4],
       options: {
         filter: { label: L("소리의 밝기로", "As brightness"), detail: L("열리면 맑게, 닫히면 먹먹하게.", "Open sounds clear; closed sounds muffled.") },
-        space: { label: L("숨소리로", "As breath"), detail: L("열린 만큼 공기 소리가 커지고, 닫히면 잦아든다.", "Open pores, louder breath of air. Closed, it fades.") },
-        distance: { label: L("소리의 거리로", "As distance"), detail: L("닫힐수록 멀어지고 울림이 커진다.", "As they close, the sound moves away and echoes more.") }
+        space: { label: L("숨소리로", "As breath"), detail: L("열린 만큼 공기 소리가 커지고, 닫히면 잦아듭니다.", "Open pores, louder breath of air. Closed, it fades.") },
+        distance: { label: L("소리의 거리로", "As distance"), detail: L("닫힐수록 멀어지고 울림이 커집니다.", "As they close, the sound moves away and echoes more.") }
       }
     },
     {
@@ -243,8 +243,8 @@ window.CONTENT = (() => {
       question: L("머금은 물은?", "How should we hear the water the plant holds?"),
       preview: [4, 4],
       options: {
-        sustain: { label: L("음이 남는 길이로", "As how long notes ring"), detail: L("촉촉할수록 길게. 물은 14일 동안 7% 안쪽으로만 변해서, 차이도 그만큼 작다.", "Moister, longer. Water moved less than 7% in 14 days, so the difference is just as small.") },
-        fixed: { label: L("쓰지 않기", "Leave it out"), detail: L("음을 짧게 끊는다.", "Notes are kept short.") }
+        sustain: { label: L("음이 남는 길이로", "As how long notes ring"), detail: L("촉촉할수록 길게. 물은 14일 동안 7% 안쪽으로만 변해서, 차이도 그만큼 작습니다.", "Moister, longer. Water moved less than 7% in 14 days, so the difference is just as small.") },
+        fixed: { label: L("쓰지 않기", "Leave it out"), detail: L("음을 짧게 끊습니다.", "Notes are kept short.") }
       }
     },
     {
@@ -255,7 +255,7 @@ window.CONTENT = (() => {
       question: L("잎의 색소를 소리에 넣을까요?", "Should the leaf's colours colour the sound?"),
       preview: [0, 4],
       options: {
-        on: { label: L("현악기의 두께로", "As thickness of the strings"), detail: L("엽록소 a가 많을수록 현악기 화음이 두껍고 따뜻하다. 줄면 얇아진다.", "More chlorophyll a, thicker and warmer strings. Less, thinner.") },
+        on: { label: L("현악기의 두께로", "As thickness of the strings"), detail: L("엽록소 a가 많을수록 현악기 화음이 두껍고 따뜻합니다. 줄면 얇아집니다.", "More chlorophyll a, thicker and warmer strings. Less, thinner.") },
         off: { label: L("쓰지 않기", "Leave it out"), detail: L("현악기는 늘 같은 두께.", "The strings keep the same thickness.") }
       }
     },
@@ -287,8 +287,8 @@ window.CONTENT = (() => {
       preview: [5, 6],
       options: {
         protect: { label: L("자신을 지키는 중", "Protecting itself"), detail: L("힘든 시기엔 작고 멀게. 회복은 천천히.", "Small and distant in hard times; recovery comes slowly, carefully."), title: L("거리를 두는 방식", "A way of keeping distance") },
-        pause: { label: L("잠시 쉬어 가는 중", "Taking a pause"), detail: L("힘든 시기엔 쉼표가 늘었다가 다시 움직인다.", "Hard times fill with rests, then it starts moving again."), title: L("멈춤에도 리듬이 있다", "Even a pause has rhythm") },
-        return: { label: L("다른 길로 돌아오는 중", "Coming back another way"), detail: L("회복기의 선율이 처음과 다른, 더 높은 길로 간다.", "In recovery the melody climbs by a different path than before."), title: L("돌아오는 다른 길", "Another way back") }
+        pause: { label: L("잠시 쉬어 가는 중", "Taking a pause"), detail: L("힘든 시기엔 쉼표가 늘었다가 다시 움직입니다.", "Hard times fill with rests, then it starts moving again."), title: L("멈춤에도 리듬이 있습니다", "Even a pause has rhythm") },
+        return: { label: L("다른 길로 돌아오는 중", "Coming back another way"), detail: L("회복기의 선율이 처음과 다른, 더 높은 길로 갑니다.", "In recovery the melody climbs by a different path than before."), title: L("돌아오는 다른 길", "Another way back") }
       }
     }
   ];
@@ -328,15 +328,15 @@ window.CONTENT = (() => {
   // 처리군별로 생리 반응이 일어나는 까닭
   const CAUSE = {
     drought: L(
-      "뿌리로 들어오는 물이 줄면, 잎은 물이 새지 않게 기공부터 닫는다.",
+      "뿌리로 들어오는 물이 줄면, 잎은 물이 새지 않게 기공부터 닫습니다.",
       "With less water reaching the roots, the leaf first closes its pores (stomata) to stop water escaping."
     ),
     nitrogen: L(
-      "질소는 엽록소와 광합성 효소의 재료다. 모자라면 잎이 일할 도구가 줄어든다.",
+      "질소는 엽록소와 광합성 효소의 재료입니다. 모자라면 잎이 일할 도구가 줄어듭니다.",
       "Nitrogen is the raw material of chlorophyll and photosynthetic enzymes. Without it, the leaf has fewer tools to work with."
     ),
     control: L(
-      "평소처럼 돌본 토마토도 잎이 나이 들고 환경이 바뀌며 조금씩 달라진다.",
+      "평소처럼 돌본 토마토도 잎이 나이 들고 환경이 바뀌며 조금씩 달라집니다.",
       "Even a normally cared-for tomato shifts a little as leaves age and conditions change."
     )
   };
