@@ -1071,10 +1071,12 @@ window.ScoreEngine = (() => {
 
   /* ── 예약 ────────────────────────────── */
 
-  function schedule(context, node, score, samples, offset, from = 0) {
+  // to: 이 시각(곡 기준 초) 전의 음만 예약해요. notesOnly: 음색 흐름(프레임)은 건너뛰어요.
+  function schedule(context, node, score, samples, offset, from = 0, to = Infinity, notesOnly = false) {
     const lead = score.config.lead;
+    let count = 0;
 
-    score.frames.forEach((frame, index) => {
+    if (!notesOnly) score.frames.forEach((frame, index) => {
       const time = Math.max(0, offset + frame.time);
       const set = (param, value, glide) => {
         if (index === 0 || frame.time <= from) param.setValueAtTime(value, Math.max(0, time));
@@ -1090,8 +1092,9 @@ window.ScoreEngine = (() => {
     });
 
     for (const note of score.notes) {
-      if (note.time < from - 0.05) continue;
+      if (note.time < from - 0.05 || note.time >= to - 0.05) continue;
       const time = offset + Math.max(0, note.time);
+      count++;
 
       if (note.voice === "piano") playPiano(context, node, samples, note, time);
       else if (note.voice === "lead") {
@@ -1103,6 +1106,7 @@ window.ScoreEngine = (() => {
       else if (note.voice === "cello") playCello(context, node, note, time);
       else if (note.voice === "glass") playGlass(context, node, note, time);
     }
+    return count;
   }
 
 
@@ -1301,12 +1305,25 @@ window.ScoreEngine = (() => {
     fade.connect(output);
 
     const node = graph(context, fade, score.beat);
-    startAt = context.currentTime + 0.15;
+    startAt = context.currentTime + 0.25;
     startFrom = from;
-    schedule(context, node, score, samples, startAt - from, from);
+    // 곡 전체를 한꺼번에 예약하면 시작할 때 CPU가 몰려 소리가 지직거려요.
+    // 몇 초치씩 나눠서, 연주보다 조금 앞서 예약해요. (음과 규칙은 똑같아요)
+    const WINDOW = 4, AHEAD = 3;
+    const end = options.limit ? from + options.limit : score.duration + 1;
+    const offset = startAt - from;
+    let next = Math.min(end, from + WINDOW);
+    let count = schedule(context, node, score, samples, offset, from, next);
     attach(node, fade, options.limit);
 
-    live = { node, fade };
+    live = { node, fade, count: () => count };
+    const pump = setInterval(() => {
+      if (mine !== token || !live || live.node !== node || next >= end) { clearInterval(pump); return; }
+      if (context.currentTime - offset + AHEAD < next) return;
+      const to = Math.min(end, next + WINDOW);
+      count += schedule(context, node, score, samples, offset, next, to, true);
+      next = to;
+    }, 250);
     return score;
   }
 
@@ -1332,6 +1349,8 @@ window.ScoreEngine = (() => {
 
   // 실시간으로 먼저 시작한 연주를, 준비된 음원으로 끊김 없이 바꿔 이어요.
   // (오프라인 렌더는 0.05초 앞에 여유를 두고 시작해요)
+  function liveCount() { return live && live.count ? live.count() : null; }
+
   function handoff(buffer) {
     if (!live || live.source || !context) return false;
     const old = live;
@@ -1427,6 +1446,7 @@ window.ScoreEngine = (() => {
     play,
     playBuffer,
     handoff,
+    liveCount,
     dataChords,
     stop,
     render,
